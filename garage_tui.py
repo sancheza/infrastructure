@@ -18,8 +18,9 @@ import os
 import sys
 from typing import List, Optional
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 INSTALL_DIR = "/opt/garage-tui"
+STARTUP_TIMEOUT = 30.0  # seconds the first request may take on a busy node
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,8 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--interval", type=float, default=5.0,
                         help="Seconds between automatic refreshes, at least 2 "
                              "(default: %(default)s)")
-    parser.add_argument("--timeout", type=float, default=5.0,
-                        help="Seconds to wait for an ordinary request "
+    parser.add_argument("--timeout", type=float, default=15.0,
+                        help="Seconds to wait for an ordinary read request "
                              "(default: %(default)s)")
     parser.add_argument("--node-timeout", type=float, default=120.0,
                         help="Seconds to wait for a request that goes through "
@@ -110,11 +111,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         debug_path=os.path.join(here, "garage_tui_debug.log")
         if args.debug else None)
 
+    client.timeout = max(args.timeout, STARTUP_TIMEOUT)
     try:
         status = client.call("GetClusterStatus")
     except garage_client.GarageError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
+    client.timeout = args.timeout
     versions = sorted({n.get("garageVersion") or "unknown"
                        for n in status["nodes"]})
     print(f"Connected to Garage {', '.join(versions)} at {args.url}")

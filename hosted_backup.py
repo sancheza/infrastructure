@@ -2,6 +2,9 @@
 """
 hosted_backup.py
 
+NOTE: This tool has been superseded by Proxmox Backup Server (PBS) block-level
+container snapshots for primary disaster recovery and backup orchestration.
+
 Back up hosted apps to a restic repository, driven by a per-app manifest
 (hosting standard, section 9). Class A and class B data go into the repository;
 re-creatable data is excluded.

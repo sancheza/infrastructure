@@ -98,7 +98,7 @@ Admin API operations the client can call (`garage_client.ENDPOINTS`):
 | Writes | `--allow-writes` | off |
 | Dry run | `-n`, `--dry-run` | off; needs `--allow-writes` |
 | Refresh interval | `--interval` | 5 seconds (minimum 2) |
-| Ordinary read timeout | `--timeout` | 5 seconds |
+| Ordinary read timeout | `--timeout` | 15 seconds |
 | RPC and write timeout | `--node-timeout` | 120 seconds |
 | S3 endpoint and region shown in the `stu` command | `--s3-endpoint`, `--s3-region` | `http://127.0.0.1:3900`, `garage` |
 | Token scope list | `--print-scope read` or `write` | prints the comma-separated operation names |
@@ -188,7 +188,7 @@ Keys work only with `--allow-writes`. Without it, each key shows "Writes are dis
 | Command line | `argparse`, `-h`, `-v/--version`, exit through `sys.exit(main())`; usage errors exit 2, fatal errors exit 1 on stderr (ADR 0005) |
 | HTTP | `urllib.request`; no `requests` dependency |
 | Dependencies | `textual` in `requirements.txt` |
-| Startup check | Before the screen opens, `GetClusterStatus` is called. A rejected token, an unreachable API, or a 404 (Garage older than 2.0.0) prints one plain message to stderr and exits 1. |
+| Startup check | Before the screen opens, `GetClusterStatus` is called, waiting up to 30 seconds. A rejected token, an unreachable API, a timeout, or a 404 (Garage older than 2.0.0) prints one plain message to stderr and exits 1. |
 | Versions | Garage 2.x; Textual 8.2.8 on Python 3.13 (Pi) and 3.15 (tests) |
 | Pi 3 budget | About 48 MB resident; 3 requests per Overview refresh at 0.5 to 1.5 seconds each under load |
 
