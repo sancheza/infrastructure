@@ -15,6 +15,8 @@ A collection of scripts and tools designed for network administration, performan
 | Infrastructure Configuration  | **[pihole_importer.py](#pi-hole-v6-reservation-importer)** | Pi-hole             | Python     | Bulk importer for static DHCP/DNS into Pi-hole v6.               |
 | Infrastructure Configuration  | **[macaddr_reservation_service.py](#macaddr-reservation-service)** | Pi-hole     | Python     | Authenticated HTTP service that adds host reservations.          |
 | Service Alerting & Monitoring | **[tvh_kuma_monitor.sh](#tvheadend--uptime-kuma-monitor)** | Linux (systemd)     | Bash       | Watches Tvheadend logs and pushes up/down status to Uptime Kuma. |
+| Service Alerting & Monitoring | **[scripts/kuma_status.py](#uptime-kuma-headless-status)** | Linux/macOS         | Python     | Headless inspection of Uptime Kuma monitors and active incidents. |
+| Operations & Lifecycle        | **[scripts/pve_ops.py](#proxmox-ve-lifecycle-operations)** | Proxmox VE          | Python     | Least-privilege API power lifecycle operations for Proxmox guests. |
 | Backup                        | **[hosted_backup.py](#hosted-app-backup)**                 | Linux (systemd)     | Python     | Backs up hosted apps to restic repositories from per-app manifests. |
 
 ---
