@@ -92,8 +92,21 @@ Set them in a .env file (see .env.example) or pass the options. Try 'asus_ap_kum
 
 ### Crontab Entry
 
+Each run's output is written to a timestamped log. A daily entry keeps the last 20000 lines.
+
 ```crontab
-* * * * * /home/<user>/.local/bin/asus_ap_kuma_monitor.sh > /dev/null 2>&1
+* * * * * /home/<user>/.local/bin/asus_ap_kuma_monitor.sh --kuma-url "<push URL>" 2>&1 | sed -u "s/\x1b\[[0-9;]*m//g" | while IFS= read -r l; do printf "\%s \%s\n" "$(date -Is)" "$l"; done >> /home/<user>/.local/state/asus_ap_kuma_monitor.log
+5 0 * * * tail -n 20000 /home/<user>/.local/state/asus_ap_kuma_monitor.log > /home/<user>/.local/state/asus_ap_kuma_monitor.log.tmp && mv /home/<user>/.local/state/asus_ap_kuma_monitor.log.tmp /home/<user>/.local/state/asus_ap_kuma_monitor.log
+```
+
+Read the latest runs:
+
+```bash
+tail -5 ~/.local/state/asus_ap_kuma_monitor.log
+```
+
+```text
+2026-11-29T16:16:05-05:00 INFO     All APs healthy: all backhaul links 1 Gbps, 0 critical CRC errors, all SSIDs broadcasting.
 ```
 
 ---
@@ -107,6 +120,7 @@ Set them in a .env file (see .env.example) or pass the options. Try 'asus_ap_kum
 | `/home/<user>/infrastructure/.env` | Settings for this host (not committed) |
 | `/home/<user>/infrastructure/asus_ap_kuma_monitor.md` | Technical documentation |
 | `/tmp/asus_ap_crc_<IP>_port<PORT>.state` | CRC counter delta tracking state files |
+| `/home/<user>/.local/state/asus_ap_kuma_monitor.log` | Timestamped output of every cron run |
 | `~/.ssh/id_rsa` / `~/.ssh/id_ed25519` | SSH keys for the access points |
 
 ---
