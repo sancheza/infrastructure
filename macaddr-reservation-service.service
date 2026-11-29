@@ -2,7 +2,9 @@
 # Runs as macaddr-svc. Only the importer runs as root, through the sudoers
 # rule /etc/sudoers.d/macaddr-service:
 #   macaddr-svc ALL=(root) NOPASSWD: /opt/macaddr-service/pihole_importer.py /var/lib/macaddr-service/macaddr.txt
-# Token file: /etc/macaddr-service/token (owner macaddr-svc, mode 600).
+# Token files:
+#   Write token: /etc/macaddr-service/token (owner macaddr-svc, mode 600)
+#   Read token:  /etc/macaddr-service/read_token (owner macaddr-svc, mode 600)
 [Unit]
 Description=Pi-hole macaddr.txt Reservation Service
 After=network.target pihole-FTL.service
@@ -11,7 +13,7 @@ After=network.target pihole-FTL.service
 Type=simple
 User=macaddr-svc
 Group=macaddr-svc
-ExecStart=/usr/bin/python3 /opt/macaddr-service/macaddr_reservation_service.py --reservations-file /var/lib/macaddr-service/macaddr.txt --importer-path /opt/macaddr-service/pihole_importer.py --python-bin /usr/bin/sudo --token-file /etc/macaddr-service/token
+ExecStart=/usr/bin/python3 /opt/macaddr-service/macaddr_reservation_service.py --reservations-file /var/lib/macaddr-service/macaddr.txt --importer-path /opt/macaddr-service/pihole_importer.py --python-bin /usr/bin/sudo --token-file /etc/macaddr-service/token --read-token-file /etc/macaddr-service/read_token
 Restart=always
 PrivateTmp=true
 ProtectHome=true

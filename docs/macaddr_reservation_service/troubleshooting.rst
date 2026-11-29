@@ -29,26 +29,28 @@ wider ``--allowed-cidr`` in the systemd unit's ``ExecStart`` line.
 2. ``401 {"error": "unauthorized"}``
 ---------------------------------------
 
-**Symptom:** every request to ``/reservations`` gets a 401, even with an
-``Authorization`` header set.
+**Symptom:** a request gets a 401, even with an ``Authorization`` header set.
 
-**Cause:** the header is missing, isn't the ``Bearer <token>`` form, or
-the token doesn't match what the service loaded at startup.
+**Cause:** the header is missing, is not in ``Bearer <token>`` format, or
+the token used does not match the permission required for that endpoint:
+- ``POST /reservations`` requires the write token (matching ``MACADDR_SERVICE_TOKEN`` or ``--token-file``). A read token returns 401.
+- ``GET /reservations`` requires the read token (matching ``MACADDR_SERVICE_READ_TOKEN`` or ``--read-token-file``). A write token returns 401.
 
-**Fix:** confirm the header format and that the token matches the file
-the service is actually reading:
+**Fix:** confirm the header format and that the right token is passed for the route:
 
 .. code-block:: bash
 
-    cat /root/scripts/macaddr_service_token
+    # For queries (GET):
+    curl -sS "http://192.168.0.8:8600/reservations?mac=AA:BB:CC:DD:EE:FF&hostname=newhost" \
+      -H "Authorization: Bearer $(cat /root/scripts/macaddr_service_read_token)"
+
+    # For mutations (POST):
     curl -sS -X POST http://192.168.0.8:8600/reservations \
       -H "Authorization: Bearer $(cat /root/scripts/macaddr_service_token)" \
-      -H "Content-Type: application/json" -d '{"dry_run": true}'
+      -H "Content-Type: application/json" -d '{"dry_run": true, "mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers"}'
 
-If ``MACADDR_SERVICE_TOKEN`` is set in the service's environment
-(``systemctl show macaddr-reservation-service -p Environment``), it takes
-precedence over the token file -- check there first if the file looks
-right but auth still fails.
+If ``MACADDR_SERVICE_TOKEN`` or ``MACADDR_SERVICE_READ_TOKEN`` are set in
+the service environment, they take precedence over their respective files.
 
 3. ``404 {"error": "unknown host_type: ...", "valid_host_types": [...]}``
 ---------------------------------------------------------------------------
@@ -133,7 +135,7 @@ without touching the importer, so it won't recover a failed import.
 will show one of a few startup checks failing fast, each printed to
 stderr:
 
-- ``error: no auth token configured`` -- see section 2 of :doc:`how_to`.
+- ``error: no write auth token configured`` or ``error: no read auth token configured`` -- see section 2 of :doc:`how_to`.
 - ``error: reservations file not found: ...`` -- ``--reservations-file``
   (or its default) doesn't exist on this host.
 - ``error: pihole_importer.py not found: ...`` -- likewise for

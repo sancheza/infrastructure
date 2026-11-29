@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """macaddr_reservation_service.py
 
-Authenticated HTTP microservice that adds host reservations to a
-macaddr.txt file (companion to pihole_importer.py) and then runs
+Authenticated HTTP microservice that manages host reservations in a
+macaddr.txt file (companion to pihole_importer.py) and runs
 pihole_importer.py to push the change into Pi-hole.
 
 Reservations are add-only: an existing MAC, IP, or hostname is never
@@ -12,20 +12,34 @@ macaddr.txt); the service allocates the first free IP in that section's
 4th-octet range, inserts "MAC,IP,HOSTNAME" immediately after the previous
 IP in numeric order, and runs pihole_importer.py against the updated file.
 
-Usage:
+The service separates read and write operations across distinct tokens:
+
+- POST /reservations requires the write token (MACADDR_SERVICE_TOKEN) to allocate
+  and write reservations.
+- GET /reservations?mac=...&hostname=... requires the read-only token
+  (MACADDR_SERVICE_READ_TOKEN) to inspect reservation status without mutating state.
+- GET /healthz is an unauthenticated liveness check.
+
+Usage::
+
     macaddr_reservation_service.py
     macaddr_reservation_service.py --port 8600 --allowed-cidr 192.168.0.0/24
     macaddr_reservation_service.py --reservations-file /root/scripts/macaddr.txt
 
-Request example:
+Request examples::
+
+    # Query an existing reservation (read token):
+    curl -sS -X GET "http://192.168.0.8:8600/reservations?mac=AA:BB:CC:DD:EE:FF&hostname=newhost" \\
+        -H "Authorization: Bearer $READ_TOKEN"
+
+    # Add a reservation (write token):
     curl -sS -X POST http://192.168.0.8:8600/reservations \\
-        -H "Authorization: Bearer $TOKEN" \\
+        -H "Authorization: Bearer $WRITE_TOKEN" \\
         -H "Content-Type: application/json" \\
         -d '{"mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers"}'
 
-Add ``"dry_run": true`` to the request body to compute and return the
+Add ``"dry_run": true`` to the POST request body to compute and return the
 allocated IP without writing macaddr.txt or running pihole_importer.py.
-``GET /healthz`` is an unauthenticated liveness check.
 """
 
 import argparse
@@ -45,15 +59,17 @@ import subprocess
 import sys
 import threading
 import traceback
+import urllib.parse
 from datetime import datetime
 from http import HTTPStatus
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 DEFAULT_RESERVATIONS_FILE = "/root/scripts/macaddr.txt"
 DEFAULT_IMPORTER_PATH = "/root/scripts/pihole_importer.py"
 DEFAULT_LEASES_FILE = "/etc/pihole/dhcp.leases"
 DEFAULT_TOKEN_FILE = "/root/scripts/macaddr_service_token"
+DEFAULT_READ_TOKEN_FILE = "/root/scripts/macaddr_service_read_token"
 DEFAULT_NETWORK = "192.168.0.0/24"
 DEFAULT_PORT = 8600
 
@@ -111,7 +127,13 @@ class ServiceConfig:
     python_bin: str
     network_prefix: str
     token: str
+    read_token: str = ""
     leases_file: str = DEFAULT_LEASES_FILE
+
+    @property
+    def write_token(self) -> str:
+        """Alias for write token."""
+        return self.token
 
 
 class ReservationError(Exception):
@@ -626,13 +648,73 @@ def process_reservation(payload, config, importer_module):
     }
 
 
+def query_reservation(mac_raw, hostname_raw, config, importer_module):
+    """Query whether a MAC and hostname pair already has a reservation.
+
+    The single entry point do_GET() calls for ``GET /reservations``;
+    re-uses find_existing() under locked_reservations_file() to guarantee
+    consistency without ever modifying macaddr.txt or running pihole_importer.py.
+
+    Args:
+        mac_raw: Query parameter value for "mac".
+        hostname_raw: Query parameter value for "hostname".
+        config: The running ServiceConfig.
+        importer_module: The imported pihole_importer module, used for its
+            validate_mac() and validate_hostname() functions.
+
+    Returns:
+        dict: On exact match: {"status": "exists", "mac": mac, "hostname": hostname,
+        "host_type": section.label, "ip": ip}.
+
+    Raises:
+        ReservationError: If mac or hostname are missing/invalid (400),
+            if mac or hostname collide with a different existing entry (409),
+            or if no reservation is found for the pair (404).
+    """
+    if not isinstance(mac_raw, str) or not mac_raw.strip():
+        raise ReservationError(HTTPStatus.BAD_REQUEST, "mac query parameter is required")
+    if not isinstance(hostname_raw, str) or not hostname_raw.strip():
+        raise ReservationError(HTTPStatus.BAD_REQUEST, "hostname query parameter is required")
+
+    if not importer_module.validate_mac(mac_raw):
+        raise ReservationError(HTTPStatus.BAD_REQUEST, f"invalid MAC address: {mac_raw}")
+    mac = _normalize_mac(mac_raw)
+
+    hostname = hostname_raw.strip().lower()
+    if not importer_module.validate_hostname(hostname):
+        raise ReservationError(HTTPStatus.BAD_REQUEST, f"invalid hostname: {hostname_raw}")
+
+    with locked_reservations_file(config.reservations_file):
+        lines, _ = read_reservations(config.reservations_file)
+        sections = parse_sections(lines)
+        existing = find_existing(sections, mac, hostname)
+
+    if existing is None:
+        raise ReservationError(HTTPStatus.NOT_FOUND, "reservation not found")
+
+    kind, ip, existing_section = existing
+    if kind == "exact":
+        return {
+            "status": "exists",
+            "mac": mac,
+            "hostname": hostname,
+            "host_type": existing_section.label,
+            "ip": ip,
+        }
+    raise ReservationError(
+        HTTPStatus.CONFLICT,
+        f"{kind} already reserved",
+        {"existing_ip": ip},
+    )
+
+
 # ---------- HTTP layer ----------
 
 def make_handler(config, importer_module):
     """Build a BaseHTTPRequestHandler bound to config/importer_module."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        """Handles GET /healthz and POST /reservations."""
+        """Handles GET /healthz, GET /reservations, and POST /reservations."""
 
         server_version = f"macaddr-reservation-service/{VERSION}"
 
@@ -647,26 +729,72 @@ def make_handler(config, importer_module):
             self.wfile.write(body)
 
         def _authorized(self):
+            """Check write authorization (backward compatibility alias)."""
+            return self._authorized_write()
+
+        def _authorized_write(self):
+            """Authorize mutating write requests (POST /reservations)."""
             header = self.headers.get("Authorization", "")
             if not header.startswith("Bearer "):
                 return False
             provided = header[len("Bearer "):].strip()
+            if not config.token:
+                return False
             return hmac.compare_digest(provided, config.token)
 
+        def _authorized_read(self):
+            """Authorize read-only query requests (GET /reservations)."""
+            header = self.headers.get("Authorization", "")
+            if not header.startswith("Bearer "):
+                return False
+            provided = header[len("Bearer "):].strip()
+            if not config.read_token:
+                return False
+            return hmac.compare_digest(provided, config.read_token)
+
         def do_GET(self):
-            """Unauthenticated liveness check at /healthz; 404 elsewhere."""
-            if self.path == "/healthz":
+            """Liveness check at /healthz; read query at /reservations; 404 elsewhere."""
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path == "/healthz":
                 self._send_json(HTTPStatus.OK, {"status": "ok"})
-            else:
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+                return
+
+            if parsed.path == "/reservations":
+                if not self._authorized_read():
+                    self._send_json(
+                        HTTPStatus.UNAUTHORIZED,
+                        {"error": "unauthorized"},
+                        {"WWW-Authenticate": 'Bearer realm="macaddr-reservation-service"'},
+                    )
+                    return
+
+                params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                mac_raw = params.get("mac", [""])[0]
+                hostname_raw = params.get("hostname", [""])[0]
+
+                try:
+                    result = query_reservation(mac_raw, hostname_raw, config, importer_module)
+                except ReservationError as error:
+                    self._send_json(error.status, error.to_json())
+                    return
+                except Exception:
+                    traceback.print_exc(file=sys.stderr)
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal error"})
+                    return
+
+                self._send_json(HTTPStatus.OK, result)
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self):
             """Authenticated POST /reservations; adds one reservation."""
-            if self.path != "/reservations":
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path != "/reservations":
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
 
-            if not self._authorized():
+            if not self._authorized_write():
                 self._send_json(
                     HTTPStatus.UNAUTHORIZED,
                     {"error": "unauthorized"},
@@ -769,15 +897,26 @@ def _network_prefix(network):
     return str(network.network_address).rsplit(".", 1)[0] + "."
 
 
-def load_token(token_file):
-    """Read the bearer token from the environment or a root-only file."""
-    env_token = os.environ.get("MACADDR_SERVICE_TOKEN")
+def load_token(token_file, env_var="MACADDR_SERVICE_TOKEN", token_name="write"):
+    """Read the bearer token from the environment or a root-only file.
+
+    Args:
+        token_file: Path to token file on disk.
+        env_var: Environment variable name that takes precedence.
+        token_name: Human-readable role for log/error output ('write' or 'read').
+
+    Returns:
+        str | None: Loaded token string, or None if missing or empty.
+    """
+    env_token = os.environ.get(env_var)
+    if not env_token and env_var == "MACADDR_SERVICE_TOKEN":
+        env_token = os.environ.get("MACADDR_SERVICE_WRITE_TOKEN")
     if env_token:
         return env_token.strip()
 
     if not os.path.exists(token_file):
         print(
-            f"error: no auth token configured. Set MACADDR_SERVICE_TOKEN or "
+            f"error: no {token_name} auth token configured. Set {env_var} or "
             f"create {token_file} (mode 600) with a random secret, e.g.:\n"
             f"  openssl rand -hex 32 > {token_file} && chmod 600 {token_file}",
             file=sys.stderr,
@@ -804,16 +943,21 @@ def build_parser():
     """Build the stdlib-only argument parser (dev ADR 0004 section 2.7)."""
     parser = argparse.ArgumentParser(
         description=(
-            "Authenticated HTTP microservice that adds DHCP/DNS host reservations "
-            "to a macaddr.txt file and runs pihole_importer.py."
+            "Authenticated HTTP microservice that manages DHCP/DNS host reservations "
+            "in a macaddr.txt file and runs pihole_importer.py."
         ),
         epilog=(
             "Examples:\n"
             "  macaddr_reservation_service.py\n"
             "  macaddr_reservation_service.py --port 8600 --allowed-cidr 192.168.0.0/24\n"
             "\n"
+            "  # Query reservation (read token):\n"
+            "  curl -sS -X GET \"http://192.168.0.8:8600/reservations?mac=AA:BB:CC:DD:EE:FF&hostname=newhost\" \\\n"
+            "    -H \"Authorization: Bearer $READ_TOKEN\"\n"
+            "\n"
+            "  # Add reservation (write token):\n"
             "  curl -sS -X POST http://192.168.0.8:8600/reservations \\\n"
-            "    -H \"Authorization: Bearer $TOKEN\" \\\n"
+            "    -H \"Authorization: Bearer $WRITE_TOKEN\" \\\n"
             "    -H \"Content-Type: application/json\" \\\n"
             "    -d '{\"mac\": \"AA:BB:CC:DD:EE:FF\", \"hostname\": \"newhost\", "
             "\"host_type\": \"Servers\"}'\n"
@@ -854,10 +998,17 @@ def build_parser():
         help="Python interpreter used to run pihole_importer.py",
     )
     parser.add_argument(
-        "--token-file", default=DEFAULT_TOKEN_FILE,
+        "--token-file", "--write-token-file", dest="token_file", default=DEFAULT_TOKEN_FILE,
         help=(
-            f"File holding the bearer token (default: {DEFAULT_TOKEN_FILE}); "
+            f"File holding the write bearer token (default: {DEFAULT_TOKEN_FILE}); "
             "MACADDR_SERVICE_TOKEN env var takes precedence"
+        ),
+    )
+    parser.add_argument(
+        "--read-token-file", default=DEFAULT_READ_TOKEN_FILE,
+        help=(
+            f"File holding the read-only bearer token (default: {DEFAULT_READ_TOKEN_FILE}); "
+            "MACADDR_SERVICE_READ_TOKEN env var takes precedence"
         ),
     )
     return parser
@@ -891,8 +1042,12 @@ def main(argv=None):
         print(f"error: pihole_importer.py not found: {args.importer_path}", file=sys.stderr)
         return 1
 
-    token = load_token(args.token_file)
+    token = load_token(args.token_file, env_var="MACADDR_SERVICE_TOKEN", token_name="write")
     if token is None:
+        return 1
+
+    read_token = load_token(args.read_token_file, env_var="MACADDR_SERVICE_READ_TOKEN", token_name="read")
+    if read_token is None:
         return 1
 
     config = ServiceConfig(
@@ -901,6 +1056,7 @@ def main(argv=None):
         python_bin=args.python_bin,
         network_prefix=_network_prefix(args.network),
         token=token,
+        read_token=read_token,
         leases_file=args.leases_file,
     )
 

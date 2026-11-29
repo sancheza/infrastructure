@@ -12,23 +12,28 @@ reservation service. All commands run on the Pi-hole host itself.
   here too, since this service invokes it).
 - Root access -- both installation and the running service need it.
 
-2. Generate the auth token
-----------------------------
+2. Generate the auth tokens
+-----------------------------
 
-Every ``POST /reservations`` request needs a bearer token. Generate one
-and lock the file down to root:
+The service uses separate tokens for write operations (mutating) and read operations (queries).
+Generate both tokens and restrict them to root:
 
 .. code-block:: bash
 
+    # Write token (used by OpenTofu and mutating provisioning scripts):
     openssl rand -hex 32 > /root/scripts/macaddr_service_token
     chmod 600 /root/scripts/macaddr_service_token
 
-Expected output: no output on success; ``ls -la`` on the file shows
+    # Read token (used by read-only tools, people, and pre-apply checks):
+    openssl rand -hex 32 > /root/scripts/macaddr_service_read_token
+    chmod 600 /root/scripts/macaddr_service_read_token
+
+Expected output: no output on success; ``ls -la`` on the files shows
 ``-rw-------``.
 
-Setting the ``MACADDR_SERVICE_TOKEN`` environment variable overrides the
-token file -- useful for the systemd unit's ``Environment=`` directive
-instead of a file on disk, if preferred.
+Setting the ``MACADDR_SERVICE_TOKEN`` and ``MACADDR_SERVICE_READ_TOKEN``
+environment variables overrides the token files -- useful for the systemd
+unit's ``Environment=`` directive instead of files on disk, if preferred.
 
 3. Install
 -----------
@@ -72,8 +77,12 @@ add any of these:
      - Path to the importer this service runs after each write.
    * - ``--token-file``
      - ``/root/scripts/macaddr_service_token``
-     - Where to read the bearer token from, if
+     - Where to read the write bearer token from, if
        ``MACADDR_SERVICE_TOKEN`` isn't set.
+   * - ``--read-token-file``
+     - ``/root/scripts/macaddr_service_read_token``
+     - Where to read the read-only bearer token from, if
+       ``MACADDR_SERVICE_READ_TOKEN`` isn't set.
    * - ``--bind-host``
      - ``0.0.0.0``
      - Socket bind address. ``--allowed-cidr`` is the real trust
@@ -113,13 +122,30 @@ Watch logs live with ``journalctl -u macaddr-reservation-service -f``.
 7. Call the API
 -----------------
 
-**Preview an allocation without changing anything** (``dry_run``):
+**Query an existing reservation** (read token, no mutations or importer execution):
 
 .. code-block:: bash
 
-    TOKEN=$(cat /root/scripts/macaddr_service_token)
+    READ_TOKEN=$(cat /root/scripts/macaddr_service_read_token)
+    curl -sS "http://192.168.0.8:8600/reservations?mac=AA:BB:CC:DD:EE:FF&hostname=newhost" \
+      -H "Authorization: Bearer $READ_TOKEN"
+
+Expected output on existing pair:
+
+.. code-block:: json
+
+    {"status": "exists", "mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers", "ip": "192.168.0.3"}
+
+If not found, returns ``404 {"error": "reservation not found"}``.
+If MAC or hostname collides with a different host, returns ``409 {"error": "... already reserved", "existing_ip": "..."}``.
+
+**Preview an allocation without changing anything** (write token with ``dry_run``):
+
+.. code-block:: bash
+
+    WRITE_TOKEN=$(cat /root/scripts/macaddr_service_token)
     curl -sS -X POST http://192.168.0.8:8600/reservations \
-      -H "Authorization: Bearer $TOKEN" \
+      -H "Authorization: Bearer $WRITE_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{"mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers", "dry_run": true}'
 
@@ -129,12 +155,12 @@ Expected output:
 
     {"status": "dry-run", "mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers", "ip": "192.168.0.3", "importer": null}
 
-**Add a real reservation** (drop ``dry_run``):
+**Add a real reservation** (write token, drop ``dry_run``):
 
 .. code-block:: bash
 
     curl -sS -X POST http://192.168.0.8:8600/reservations \
-      -H "Authorization: Bearer $TOKEN" \
+      -H "Authorization: Bearer $WRITE_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{"mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers"}'
 

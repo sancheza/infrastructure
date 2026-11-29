@@ -53,22 +53,36 @@ Request Flow
                               │                   201 Created / 200 dry-run
                               │                   400 / 404 / 409 / 503 / 500
 
-Each step of ``process_reservation()``:
+Read queries (``GET /reservations?mac=…&hostname=…``):
 
-1. **Validate** -- ``mac``, ``hostname``, and ``host_type`` are required;
+1. **Authorize** -- requires ``Authorization: Bearer <read_token>`` (matching
+   ``MACADDR_SERVICE_READ_TOKEN`` or ``--read-token-file``).
+2. **Validate** -- ``mac`` and ``hostname`` query parameters are required and
+   validated with ``pihole_importer.py``'s rules.
+3. **Lock & Parse** -- acquires an advisory ``flock()`` on ``macaddr.txt`` and
+   parses sections to prevent reading mid-write.
+4. **Lookup** -- calls :func:`~macaddr_reservation_service.find_existing`. Returns
+   ``200 OK`` with IP on exact match, ``409 Conflict`` on MAC or hostname collision,
+   or ``404 Not Found`` if the pair does not exist. It never writes files or runs the importer.
+
+Each step of ``process_reservation()`` (``POST /reservations``):
+
+1. **Authorize** -- requires ``Authorization: Bearer <write_token>`` (matching
+   ``MACADDR_SERVICE_TOKEN`` or ``--token-file``).
+2. **Validate** -- ``mac``, ``hostname``, and ``host_type`` are required;
    ``mac``/``hostname`` are checked with ``pihole_importer.py``'s own
    ``validate_mac()`` / ``validate_hostname()`` (dev ADR 0003 code reuse:
    the same rules a manually-edited ``macaddr.txt`` line must satisfy
    before ``pihole_importer.py`` will accept it).
-2. **Lock** -- an advisory ``flock()`` on ``macaddr.txt`` (see
+3. **Lock** -- an advisory ``flock()`` on ``macaddr.txt`` (see
    :func:`macaddr_reservation_service.locked_reservations_file`)
    serializes concurrent requests for the rest of this list.
-3. **Parse** -- :func:`~macaddr_reservation_service.parse_sections` reads
+4. **Parse** -- :func:`~macaddr_reservation_service.parse_sections` reads
    every ``# Label .START to .END`` section and its
    ``MAC,IP,HOSTNAME`` rows.
-4. **Match section** -- ``host_type`` is matched case-insensitively
+5. **Match section** -- ``host_type`` is matched case-insensitively
    against a section label; no match is a 404 listing the valid labels.
-5. **Reject duplicates** -- a MAC or hostname already present under a
+6. **Reject duplicates** -- a MAC or hostname already present under a
    *different* hostname or MAC anywhere in the file (any section) is a
    409, naming the IP it already holds. A request that exactly repeats an
    existing MAC+hostname pair is instead a 200, returning that entry's IP
@@ -76,22 +90,22 @@ Each step of ``process_reservation()``:
    replaying) the same registration is always safe. This is what keeps
    the file add-only: the same device can never end up with two
    reservations.
-6. **Allocate** -- the first 4th-octet value in the section's range that
+7. **Allocate** -- the first 4th-octet value in the section's range that
    isn't already used *anywhere in the file* becomes the new IP; an
    exhausted range is a 503.
-7. **Insert** -- :func:`~macaddr_reservation_service.insert_line_in_section`
+8. **Insert** -- :func:`~macaddr_reservation_service.insert_line_in_section`
    places the new row immediately after the entry with the next-lower IP
    in that section, preserving numeric order.
-8. **Write** -- :func:`~macaddr_reservation_service.write_reservations`
+9. **Write** -- :func:`~macaddr_reservation_service.write_reservations`
    takes a timestamped backup, then atomically replaces ``macaddr.txt``
    (temp file + ``os.replace()``), so a crash mid-write can't corrupt it.
    Skipped entirely when the request set ``"dry_run": true``.
-9. **Import** -- :func:`~macaddr_reservation_service.run_importer` runs
-   ``pihole_importer.py`` against the updated file and returns its
-   ``returncode``/``stdout``/``stderr`` to the caller. A non-zero result
-   here does **not** undo the write in step 8 -- the reservation is
-   already committed to ``macaddr.txt``, and only the push to Pi-hole
-   failed; see :doc:`troubleshooting`.
+10. **Import** -- :func:`~macaddr_reservation_service.run_importer` runs
+    ``pihole_importer.py`` against the updated file and returns its
+    ``returncode``/``stdout``/``stderr`` to the caller. A non-zero result
+    here does **not** undo the write in step 9 -- the reservation is
+    already committed to ``macaddr.txt``, and only the push to Pi-hole
+    failed; see :doc:`troubleshooting`.
 
 Security Model
 ---------------
@@ -109,11 +123,16 @@ requirements make impractical):
   ``--allowed-cidr`` (default ``192.168.0.0/24``) *before* any HTTP
   parsing happens; a connection from outside it is dropped silently, with
   no response and no information disclosed.
-- **Bearer token** -- every ``POST /reservations`` also requires
-  ``Authorization: Bearer <token>``, compared with
-  :func:`hmac.compare_digest` to avoid a timing side-channel. The token
-  lives outside version control, in a root-only file (or the
-  ``MACADDR_SERVICE_TOKEN`` environment variable) -- see :doc:`how_to`.
+- **Bearer tokens** -- authentication is strictly partitioned by operation:
+
+  - ``POST /reservations`` requires a write token, compared via
+    :func:`hmac.compare_digest` against ``MACADDR_SERVICE_TOKEN`` or
+    ``--token-file``.
+  - ``GET /reservations`` requires a read token, compared via
+    :func:`hmac.compare_digest` against ``MACADDR_SERVICE_READ_TOKEN`` or
+    ``--read-token-file``. A read token never authorizes writes.
+  - The tokens live outside version control, in root-only files (mode ``600``)
+    or environment variables -- see :doc:`how_to`.
 
 ``GET /healthz`` is the one unauthenticated route (still subject to the
 network filter above), by design: it reveals nothing beyond process

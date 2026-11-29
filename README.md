@@ -116,26 +116,41 @@ Why it's useful: hand-editing `pihole.toml` for dozens of static reservations is
 #### macaddr Reservation Service
 **Files:** `macaddr_reservation_service.py`, `macaddr-reservation-service.service`
 
-What it does: a companion microservice to `pihole_importer.py` that lets a trusted caller add a host reservation over HTTP instead of hand-editing `macaddr.txt`. `POST /reservations` with a MAC, a hostname, and a `host_type` (matched case-insensitively against one of the `# Label .START to .END` section headers in `macaddr.txt`); the service allocates the first free IP in that section's range, inserts `MAC,IP,HOSTNAME` immediately after the previous IP in numeric order, and runs `pihole_importer.py` against the updated file. Reservations are add-only — an existing MAC, IP, or hostname is never edited or removed, and a duplicate MAC or hostname is rejected with the IP it's already using. `GET /healthz` is an unauthenticated liveness check. Every write is preceded by a timestamped backup and an advisory file lock serializes concurrent requests. Built on the standard library only (`http.server`), with no third-party dependencies.
+What it does: a companion microservice to `pihole_importer.py` that lets callers query and add host reservations over HTTP instead of hand-editing `macaddr.txt`. `GET /reservations?mac=…&hostname=…` queries whether a reservation already exists, returning its IP (or 404/409) under a read lock without modifying files or executing the importer. `POST /reservations` with a MAC, a hostname, and a `host_type` (matched case-insensitively against one of the `# Label .START to .END` section headers in `macaddr.txt`) allocates the first free IP in that section's range, inserts `MAC,IP,HOSTNAME` immediately after the previous IP in numeric order, and runs `pihole_importer.py` against the updated file. Reservations are add-only — an existing MAC, IP, or hostname is never edited or removed, and a duplicate MAC or hostname is rejected with the IP it's already using. `GET /healthz` is an unauthenticated liveness check. Every write is preceded by a timestamped backup and an advisory file lock serializes concurrent requests. Built on the standard library only (`http.server`), with no third-party dependencies.
 
-Why it's useful: turns "reserve the next free IP for this new device" into one authenticated API call — from a provisioning script, an onboarding flow, or a one-off `curl` — without SSH access to the Pi-hole host or a risk of hand-editing `macaddr.txt` out of order.
+Why it's useful: turns "check or reserve the next free IP for this new device" into authenticated API calls — from a provisioning script, an onboarding flow, an AI assistant, or a one-off `curl` — without SSH access to the Pi-hole host or a risk of hand-editing `macaddr.txt` out of order.
 
-- **Auth:** every `/reservations` request needs `Authorization: Bearer <token>`. Generate one and lock it down:
+- **Auth:** separates write operations and read queries across distinct bearer tokens:
+  - Write token (`MACADDR_SERVICE_TOKEN` or `--token-file`): authorizes `POST /reservations`.
+  - Read token (`MACADDR_SERVICE_READ_TOKEN` or `--read-token-file`): authorizes `GET /reservations`. A read token never authorizes writes.
+  Generate both tokens and restrict them to root:
   ```bash
+  # Write token
   openssl rand -hex 32 > /root/scripts/macaddr_service_token
   chmod 600 /root/scripts/macaddr_service_token
+
+  # Read token
+  openssl rand -hex 32 > /root/scripts/macaddr_service_read_token
+  chmod 600 /root/scripts/macaddr_service_read_token
   ```
-  Setting the `MACADDR_SERVICE_TOKEN` environment variable overrides the token file.
+  Setting `MACADDR_SERVICE_TOKEN` and `MACADDR_SERVICE_READ_TOKEN` environment variables overrides the respective token files.
 - **Network trust:** the service only accepts connections from `--allowed-cidr` (default `192.168.0.0/24`); every other source is silently dropped at the TCP level. It must run as root (Pi-hole's DHCP/DNS reservations and the systemd restart both require it), so `--allowed-cidr` — narrowed further with a host firewall if needed — is the primary control keeping it off anything but the trusted management network.
-- **Usage:** `sudo python3 macaddr_reservation_service.py [--port PORT] [--allowed-cidr CIDR] [--reservations-file PATH] [--importer-path PATH] [-v]`
+- **Usage:** `sudo python3 macaddr_reservation_service.py [--port PORT] [--allowed-cidr CIDR] [--reservations-file PATH] [--importer-path PATH] [--token-file PATH] [--read-token-file PATH] [-v]`
   - `--reservations-file` — path to `macaddr.txt` (default: `/root/scripts/macaddr.txt`)
   - `--importer-path` — path to `pihole_importer.py` (default: `/root/scripts/pihole_importer.py`)
+  - `--token-file` — path to write token file (default: `/root/scripts/macaddr_service_token`)
+  - `--read-token-file` — path to read token file (default: `/root/scripts/macaddr_service_read_token`)
   - `--port` — TCP port to listen on (default: `8600`)
   - `--allowed-cidr` — only accept connections from this network (default: `192.168.0.0/24`)
-  - Example request:
+  - Example read query:
+    ```bash
+    curl -sS "http://192.168.0.8:8600/reservations?mac=AA:BB:CC:DD:EE:FF&hostname=newhost" \
+      -H "Authorization: Bearer $READ_TOKEN"
+    ```
+  - Example write reservation:
     ```bash
     curl -sS -X POST http://192.168.0.8:8600/reservations \
-      -H "Authorization: Bearer $TOKEN" \
+      -H "Authorization: Bearer $WRITE_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{"mac": "AA:BB:CC:DD:EE:FF", "hostname": "newhost", "host_type": "Servers"}'
     ```

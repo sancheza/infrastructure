@@ -164,7 +164,7 @@ def test_normalize_mac(raw):
 
 # ---------- process_reservation ----------
 
-def _config(tmp_path, monkeypatch, importer_result=None):
+def _config(tmp_path, monkeypatch, importer_result=None, token="secret", read_token="read-secret"):
     reservations_file = str(_write_sample(tmp_path / "macaddr.txt"))
     importer_path = str(tmp_path / "pihole_importer.py")
     with open(importer_path, "w", encoding="utf-8"):
@@ -182,7 +182,8 @@ def _config(tmp_path, monkeypatch, importer_result=None):
         importer_path=importer_path,
         python_bin=sys.executable,
         network_prefix="192.168.0.",
-        token="secret",
+        token=token,
+        read_token=read_token,
     )
 
 
@@ -323,6 +324,105 @@ def test_load_token_reads_file(tmp_path, monkeypatch):
     assert svc.load_token(str(token_file)) == "from-file"
 
 
+def test_load_token_read_prefers_env_var(tmp_path, monkeypatch):
+    monkeypatch.setenv("MACADDR_SERVICE_READ_TOKEN", "read-from-env")
+    assert svc.load_token(str(tmp_path / "missing"), env_var="MACADDR_SERVICE_READ_TOKEN", token_name="read") == "read-from-env"
+
+
+def test_load_token_read_reads_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("MACADDR_SERVICE_READ_TOKEN", raising=False)
+    token_file = tmp_path / "read_token"
+    token_file.write_text("read-from-file\n")
+    os.chmod(token_file, 0o600)
+    assert svc.load_token(str(token_file), env_var="MACADDR_SERVICE_READ_TOKEN", token_name="read") == "read-from-file"
+
+
+def test_load_token_read_missing_returns_none(tmp_path, monkeypatch):
+    monkeypatch.delenv("MACADDR_SERVICE_READ_TOKEN", raising=False)
+    assert svc.load_token(str(tmp_path / "missing"), env_var="MACADDR_SERVICE_READ_TOKEN", token_name="read") is None
+
+
+# ---------- query_reservation (read-only) ----------
+
+def test_query_reservation_returns_existing_ip(tmp_path, monkeypatch):
+    config = _config(tmp_path, monkeypatch)
+    with open(config.reservations_file, encoding="utf-8") as f:
+        before = f.read()
+
+    result = svc.query_reservation("AC:91:9B:00:00:07", "fios", config, pihole_importer)
+    assert result == {
+        "status": "exists",
+        "mac": "AC:91:9B:00:00:07",
+        "hostname": "fios",
+        "host_type": "Servers",
+        "ip": "192.168.0.1",
+    }
+    # No files modified
+    with open(config.reservations_file, encoding="utf-8") as f:
+        assert f.read() == before
+
+
+def test_query_reservation_not_found(tmp_path, monkeypatch):
+    config = _config(tmp_path, monkeypatch)
+    with pytest.raises(svc.ReservationError) as excinfo:
+        svc.query_reservation("AA:BB:CC:DD:EE:99", "nonexistent", config, pihole_importer)
+    assert excinfo.value.status == 404
+    assert excinfo.value.message == "reservation not found"
+
+
+def test_query_reservation_conflict_mac(tmp_path, monkeypatch):
+    config = _config(tmp_path, monkeypatch)
+    # AC:91:9B:00:00:07 exists with hostname 'fios', so 'otherhost' collides
+    with pytest.raises(svc.ReservationError) as excinfo:
+        svc.query_reservation("AC:91:9B:00:00:07", "otherhost", config, pihole_importer)
+    assert excinfo.value.status == 409
+    assert excinfo.value.message == "mac already reserved"
+    assert excinfo.value.extra["existing_ip"] == "192.168.0.1"
+
+
+def test_query_reservation_conflict_hostname(tmp_path, monkeypatch):
+    config = _config(tmp_path, monkeypatch)
+    # 'proxmox' exists with mac A8:A1:59:00:00:06, so different mac collides
+    with pytest.raises(svc.ReservationError) as excinfo:
+        svc.query_reservation("AA:BB:CC:DD:EE:99", "proxmox", config, pihole_importer)
+    assert excinfo.value.status == 409
+    assert excinfo.value.message == "hostname already reserved"
+    assert excinfo.value.extra["existing_ip"] == "192.168.0.6"
+
+
+def test_query_reservation_validates_inputs(tmp_path, monkeypatch):
+    config = _config(tmp_path, monkeypatch)
+
+    with pytest.raises(svc.ReservationError) as exc:
+        svc.query_reservation("", "host", config, pihole_importer)
+    assert exc.value.status == 400
+
+    with pytest.raises(svc.ReservationError) as exc:
+        svc.query_reservation("AA:BB:CC:DD:EE:FF", "", config, pihole_importer)
+    assert exc.value.status == 400
+
+    with pytest.raises(svc.ReservationError) as exc:
+        svc.query_reservation("invalid-mac", "host", config, pihole_importer)
+    assert exc.value.status == 400
+
+    with pytest.raises(svc.ReservationError) as exc:
+        svc.query_reservation("AA:BB:CC:DD:EE:FF", "invalid host!", config, pihole_importer)
+    assert exc.value.status == 400
+
+
+def test_query_reservation_never_runs_importer_and_changes_no_files(tmp_path, monkeypatch):
+    importer_called = []
+    monkeypatch.setattr(svc, "run_importer", lambda cfg: importer_called.append(1))
+    config = _config(tmp_path, monkeypatch)
+
+    stat_before = os.stat(config.reservations_file)
+    svc.query_reservation("AC:91:9B:00:00:07", "fios", config, pihole_importer)
+    stat_after = os.stat(config.reservations_file)
+
+    assert stat_before.st_mtime == stat_after.st_mtime
+    assert len(importer_called) == 0
+
+
 # ---------- Trusted-network connection filter ----------
 
 def test_verify_request_allows_only_configured_network():
@@ -389,6 +489,123 @@ def test_end_to_end_http_roundtrip(tmp_path, monkeypatch):
         resp = conn.getresponse()
         assert resp.status == 200
         resp.read()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_end_to_end_token_isolation_and_queries(tmp_path, monkeypatch):
+    """Verify read/write token isolation and GET /reservations behavior."""
+    config = _config(tmp_path, monkeypatch, token="write-token", read_token="read-token")
+    handler_cls = svc.make_handler(config, pihole_importer)
+    server = svc.TrustedNetworkServer(
+        ("127.0.0.1", 0), handler_cls, ipaddress.ip_network("127.0.0.0/8")
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+
+        # 1. Read token can successfully query GET /reservations
+        conn.request(
+            "GET",
+            "/reservations?mac=AC:91:9B:00:00:07&hostname=fios",
+            headers={"Authorization": "Bearer read-token"},
+        )
+        resp = conn.getresponse()
+        payload = json.loads(resp.read())
+        assert resp.status == 200
+        assert payload["status"] == "exists"
+        assert payload["ip"] == "192.168.0.1"
+
+        # 2. Querying non-existent pair returns 404
+        conn.request(
+            "GET",
+            "/reservations?mac=00:11:22:33:44:55&hostname=unknownhost",
+            headers={"Authorization": "Bearer read-token"},
+        )
+        resp = conn.getresponse()
+        payload = json.loads(resp.read())
+        assert resp.status == 404
+        assert payload["error"] == "reservation not found"
+
+        # 3. Querying with MAC collision returns 409
+        conn.request(
+            "GET",
+            "/reservations?mac=AC:91:9B:00:00:07&hostname=differenthost",
+            headers={"Authorization": "Bearer read-token"},
+        )
+        resp = conn.getresponse()
+        payload = json.loads(resp.read())
+        assert resp.status == 409
+        assert payload["error"] == "mac already reserved"
+        assert payload["existing_ip"] == "192.168.0.1"
+
+        # 4. Querying with hostname collision returns 409
+        conn.request(
+            "GET",
+            "/reservations?mac=00:11:22:33:44:55&hostname=proxmox",
+            headers={"Authorization": "Bearer read-token"},
+        )
+        resp = conn.getresponse()
+        payload = json.loads(resp.read())
+        assert resp.status == 409
+        assert payload["error"] == "hostname already reserved"
+        assert payload["existing_ip"] == "192.168.0.6"
+
+        # 5. Missing query parameters returns 400
+        conn.request(
+            "GET",
+            "/reservations?mac=AC:91:9B:00:00:07",
+            headers={"Authorization": "Bearer read-token"},
+        )
+        resp = conn.getresponse()
+        assert resp.status == 400
+        resp.read()
+
+        # 6. Read token MUST NOT authorize POST /reservations -> 401
+        post_body = json.dumps({
+            "mac": "AA:BB:CC:DD:EE:11", "hostname": "writehost", "host_type": "servers",
+        })
+        conn.request(
+            "POST",
+            "/reservations",
+            body=post_body,
+            headers={"Authorization": "Bearer read-token", "Content-Type": "application/json"},
+        )
+        resp = conn.getresponse()
+        assert resp.status == 401
+        resp.read()
+
+        # 7. Write token MUST NOT authorize GET /reservations -> 401
+        conn.request(
+            "GET",
+            "/reservations?mac=AC:91:9B:00:00:07&hostname=fios",
+            headers={"Authorization": "Bearer write-token"},
+        )
+        resp = conn.getresponse()
+        assert resp.status == 401
+        resp.read()
+
+        # 8. Missing token on GET /reservations -> 401
+        conn.request("GET", "/reservations?mac=AC:91:9B:00:00:07&hostname=fios")
+        resp = conn.getresponse()
+        assert resp.status == 401
+        resp.read()
+
+        # 9. Write token can still POST /reservations -> 201
+        conn.request(
+            "POST",
+            "/reservations",
+            body=post_body,
+            headers={"Authorization": "Bearer write-token", "Content-Type": "application/json"},
+        )
+        resp = conn.getresponse()
+        payload = json.loads(resp.read())
+        assert resp.status == 201
+        assert payload["ip"] == "192.168.0.3"
     finally:
         server.shutdown()
         server.server_close()
