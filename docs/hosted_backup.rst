@@ -11,6 +11,11 @@ adds the procedures: installing, adding an app, restoring, recovering a lost
 host, rotating credentials, and troubleshooting. The design behind it is in
 ``~/dev/docs/hosting-standard.md``, section 9.
 
+.. note::
+
+   Status: not installed on any host. Proxmox Backup Server backs up every guest
+   nightly. The tool stays in the repository to restore existing restic snapshots.
+
 1. Overview
 -----------
 

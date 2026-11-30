@@ -186,6 +186,8 @@ Why it's useful: Tvheadend can fail quietly (a tuner drops, a muxer crashes) wit
 ### Backup
 
 #### Hosted App Backup
+**Status:** not installed on any host. Proxmox Backup Server backs up every guest nightly. The tool stays in the repository to restore existing restic snapshots.
+
 **Files:** `hosted_backup.py`, `hosted-backup.service`, `hosted-backup.timer`, `hosted-backup-maintenance.service`, `hosted-backup-maintenance.timer`
 
 What it does: backs up every hosted app on a host to its own restic repository (S3 or a mounted path), driven by `/opt/<app>/backup.toml`. For each SQLite database it takes an online copy, empties the tables the manifest lists as re-creatable, vacuums and integrity-checks the copy, and stages it with the listed files under a fixed path before the restic backup. Retention is 7 daily and 4 weekly snapshots. One run holds a lock, so two runs never overlap. Standard library only; needs the `restic` package. Specified in `~/dev/docs/hosting-standard.md` section 9. Full guide: [`docs/hosted_backup.rst`](docs/hosted_backup.rst); `hosted-backup --help` covers everyday use.
