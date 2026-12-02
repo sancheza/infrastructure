@@ -63,7 +63,7 @@ import urllib.parse
 from datetime import datetime
 from http import HTTPStatus
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 DEFAULT_RESERVATIONS_FILE = "/root/scripts/macaddr.txt"
 DEFAULT_IMPORTER_PATH = "/root/scripts/pihole_importer.py"
@@ -71,6 +71,7 @@ DEFAULT_LEASES_FILE = "/etc/pihole/dhcp.leases"
 DEFAULT_TOKEN_FILE = "/root/scripts/macaddr_service_token"
 DEFAULT_READ_TOKEN_FILE = "/root/scripts/macaddr_service_read_token"
 DEFAULT_NETWORK = "192.168.0.0/24"
+DEFAULT_CADDY_IP = "192.168.0.16"
 DEFAULT_PORT = 8600
 
 MAX_BODY_BYTES = 8192
@@ -129,6 +130,16 @@ class ServiceConfig:
     token: str
     read_token: str = ""
     leases_file: str = DEFAULT_LEASES_FILE
+    caddy_ip: str = DEFAULT_CADDY_IP
+    aliases_file: str = ""
+
+    def __post_init__(self) -> None:
+        """Default aliases_file to caddy_aliases.txt beside reservations_file."""
+        if not self.aliases_file:
+            self.aliases_file = os.path.join(
+                os.path.dirname(os.path.abspath(self.reservations_file)),
+                "caddy_aliases.txt",
+            )
 
     @property
     def write_token(self) -> str:
@@ -708,6 +719,135 @@ def query_reservation(mac_raw, hostname_raw, config, importer_module):
     )
 
 
+def _ensure_aliases_file(path):
+    """Create an empty aliases file if it does not exist yet."""
+    if not os.path.exists(path):
+        with open(path, "w", encoding="utf-8"):
+            pass
+
+
+def _parse_alias_lines(lines, importer_module):
+    """Parse existing alias lines into a list of (ip, fqdn, short_hostname)."""
+    parsed = []
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        ip = parts[0]
+        short = parts[-1].lower()
+        domain_suffix = f".{importer_module.DOMAIN}"
+        if short.endswith(domain_suffix):
+            short = short[: -len(domain_suffix)]
+        fqdn = f"{short}{domain_suffix}"
+        parsed.append((ip, fqdn, short))
+    return parsed
+
+
+def process_dns_alias(payload, config, importer_module):
+    """Validate and register a least-privilege Caddy local DNS alias.
+
+    Only permits pointing a hostname at config.caddy_ip (default 192.168.0.16).
+    """
+    hostname_raw = payload.get("hostname")
+    ip_raw = payload.get("ip", config.caddy_ip)
+    dry_run = bool(payload.get("dry_run", False))
+
+    if not isinstance(hostname_raw, str) or not hostname_raw.strip():
+        raise ReservationError(HTTPStatus.BAD_REQUEST, "hostname is required")
+    if not isinstance(ip_raw, str) or not ip_raw.strip():
+        raise ReservationError(HTTPStatus.BAD_REQUEST, "ip must be a non-empty string")
+
+    ip = ip_raw.strip()
+    if ip != config.caddy_ip:
+        raise ReservationError(
+            HTTPStatus.FORBIDDEN,
+            f"dns aliases may only point to caddy_ip {config.caddy_ip}",
+        )
+
+    short = hostname_raw.strip().lower()
+    domain_suffix = f".{importer_module.DOMAIN}"
+    if short.endswith(domain_suffix):
+        short = short[: -len(domain_suffix)]
+    if "." in short or not importer_module.validate_hostname(short):
+        raise ReservationError(HTTPStatus.BAD_REQUEST, f"invalid alias hostname: {hostname_raw}")
+    fqdn = f"{short}{domain_suffix}"
+
+    _ensure_aliases_file(config.aliases_file)
+    with locked_reservations_file(config.aliases_file):
+        lines, had_trailing_newline = read_reservations(config.aliases_file)
+        existing = _parse_alias_lines(lines, importer_module)
+        for ex_ip, ex_fqdn, ex_short in existing:
+            if ex_short == short and ex_ip == ip:
+                return {
+                    "status": "exists",
+                    "ip": ex_ip,
+                    "fqdn": ex_fqdn,
+                    "hostname": ex_short,
+                }
+            if ex_short == short:
+                raise ReservationError(
+                    HTTPStatus.CONFLICT,
+                    "hostname already aliased",
+                    {"existing_ip": ex_ip},
+                )
+
+        if dry_run:
+            return {
+                "status": "dry-run",
+                "ip": ip,
+                "fqdn": fqdn,
+                "hostname": short,
+                "importer": None,
+            }
+
+        new_line = f"{ip} {fqdn} {short}"
+        new_lines = [ln for ln in lines if ln.strip()]
+        new_lines.append(new_line)
+        write_reservations(config.aliases_file, new_lines, True)
+
+    importer_result = run_importer(config)
+    return {
+        "status": "created",
+        "ip": ip,
+        "fqdn": fqdn,
+        "hostname": short,
+        "aliases_file": config.aliases_file,
+        "importer_ok": importer_result["returncode"] == 0,
+        "importer": importer_result,
+    }
+
+
+def query_dns_alias(hostname_raw, config, importer_module):
+    """Query whether a Caddy DNS alias exists without mutating state."""
+    if not isinstance(hostname_raw, str) or not hostname_raw.strip():
+        raise ReservationError(HTTPStatus.BAD_REQUEST, "hostname query parameter is required")
+    short = hostname_raw.strip().lower()
+    domain_suffix = f".{importer_module.DOMAIN}"
+    if short.endswith(domain_suffix):
+        short = short[: -len(domain_suffix)]
+    if "." in short or not importer_module.validate_hostname(short):
+        raise ReservationError(HTTPStatus.BAD_REQUEST, f"invalid alias hostname: {hostname_raw}")
+
+    if not os.path.exists(config.aliases_file):
+        raise ReservationError(HTTPStatus.NOT_FOUND, "dns alias not found")
+
+    with locked_reservations_file(config.aliases_file):
+        lines, _ = read_reservations(config.aliases_file)
+        existing = _parse_alias_lines(lines, importer_module)
+    for ex_ip, ex_fqdn, ex_short in existing:
+        if ex_short == short:
+            return {
+                "status": "exists",
+                "ip": ex_ip,
+                "fqdn": ex_fqdn,
+                "hostname": ex_short,
+            }
+    raise ReservationError(HTTPStatus.NOT_FOUND, "dns alias not found")
+
+
 # ---------- HTTP layer ----------
 
 def make_handler(config, importer_module):
@@ -785,12 +925,36 @@ def make_handler(config, importer_module):
                 self._send_json(HTTPStatus.OK, result)
                 return
 
+            if parsed.path == "/dns-aliases":
+                if not self._authorized_read():
+                    self._send_json(
+                        HTTPStatus.UNAUTHORIZED,
+                        {"error": "unauthorized"},
+                        {"WWW-Authenticate": 'Bearer realm="macaddr-reservation-service"'},
+                    )
+                    return
+
+                params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                hostname_raw = params.get("hostname", [""])[0]
+                try:
+                    result = query_dns_alias(hostname_raw, config, importer_module)
+                except ReservationError as error:
+                    self._send_json(error.status, error.to_json())
+                    return
+                except Exception:
+                    traceback.print_exc(file=sys.stderr)
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal error"})
+                    return
+
+                self._send_json(HTTPStatus.OK, result)
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self):
-            """Authenticated POST /reservations; adds one reservation."""
+            """Authenticated POST /reservations and POST /dns-aliases."""
             parsed = urllib.parse.urlparse(self.path)
-            if parsed.path != "/reservations":
+            if parsed.path not in ("/reservations", "/dns-aliases"):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
 
@@ -824,7 +988,10 @@ def make_handler(config, importer_module):
                 return
 
             try:
-                result = process_reservation(payload, config, importer_module)
+                if parsed.path == "/dns-aliases":
+                    result = process_dns_alias(payload, config, importer_module)
+                else:
+                    result = process_reservation(payload, config, importer_module)
             except ReservationError as error:
                 self._send_json(error.status, error.to_json())
                 return
@@ -1011,6 +1178,14 @@ def build_parser():
             "MACADDR_SERVICE_READ_TOKEN env var takes precedence"
         ),
     )
+    parser.add_argument(
+        "--caddy-ip", default=DEFAULT_CADDY_IP,
+        help=f"Allowed target IP for /dns-aliases (default: {DEFAULT_CADDY_IP})",
+    )
+    parser.add_argument(
+        "--aliases-file", default="",
+        help="Path to companion caddy_aliases.txt (default: caddy_aliases.txt beside reservations_file)",
+    )
     return parser
 
 
@@ -1058,6 +1233,8 @@ def main(argv=None):
         token=token,
         read_token=read_token,
         leases_file=args.leases_file,
+        caddy_ip=args.caddy_ip,
+        aliases_file=args.aliases_file,
     )
 
     handler_cls = make_handler(config, pihole_importer)

@@ -215,6 +215,54 @@ def parse_reservations(input_file_path):
     return dns_hosts, dhcp_hosts
 
 
+def parse_dns_aliases(aliases_file_path):
+    """Parse optional local DNS alias records from a companion aliases file.
+
+    Args:
+        aliases_file_path (str): Path to caddy_aliases.txt.
+
+    Returns:
+        list[str]: Normalized DNS entries in format "IP FQDN HOSTNAME".
+
+    Raises:
+        SystemExit: If validation fails on any non-empty, non-comment line.
+    """
+    if not aliases_file_path or not os.path.exists(aliases_file_path):
+        return []
+
+    aliases = []
+    errors = []
+    with open(aliases_file_path, "r", encoding="utf-8") as f:
+        for line_num, raw in enumerate(f, 1):
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            if len(parts) < 2:
+                errors.append((line_num, "Expected 'IP HOSTNAME [ALIAS]'", line))
+                continue
+            ip = parts[0]
+            hostname = parts[-1].lower()
+            if hostname.endswith(f".{DOMAIN}"):
+                hostname = hostname[: -len(f".{DOMAIN}")]
+            if not validate_ip(ip):
+                errors.append((line_num, f"Invalid IPv4 address: {ip}", line))
+            if not validate_hostname(hostname):
+                errors.append((line_num, f"Invalid hostname (DNS rules): {hostname}", line))
+            if any(e[0] == line_num for e in errors):
+                continue
+            fqdn = f"{hostname}.{DOMAIN}"
+            aliases.append(f"{ip} {fqdn} {hostname}")
+
+    if errors:
+        print("❌ Alias validation failed. No changes were made.\n", file=sys.stderr)
+        for line_num, reason, content in errors:
+            print(f"Line {line_num}: {reason}\n  → {content}", file=sys.stderr)
+        sys.exit(1)
+
+    return aliases
+
+
 # ---------- Helpers ----------
 
 def parse_dns_entry(entry_str):
@@ -889,7 +937,7 @@ def check_ftl_log_for_warnings(ftl_log_path=FTL_LOG_PATH, check_ips=None, skip_c
         print(f"⚠️  Warning: Could not read {ftl_log_path}: {e}")
 
 
-def update_pihole_toml(dns_hosts, dhcp_hosts, skip_conflicts=False):
+def update_pihole_toml(dns_hosts, dhcp_hosts, skip_conflicts=False, extra_dns_hosts=None):
     """
     Update Pi-hole TOML configuration with new DNS and DHCP entries.
     
@@ -1206,6 +1254,13 @@ def update_pihole_toml(dns_hosts, dhcp_hosts, skip_conflicts=False):
         _, _, hostname = parse_dns_entry(dns_entry)
         final_dns_by_identity[(ip, hostname)] = dns_entry
 
+    # Add companion DNS alias entries (e.g. Caddy reverse-proxy aliases)
+    for alias_entry in extra_dns_hosts or []:
+        normalized = normalize_dns_hosts_entry(alias_entry)
+        ip, _, hostname = parse_dns_entry(normalized)
+        if ip and hostname:
+            final_dns_by_identity[(ip, hostname)] = normalized
+
     data["dns"]["hosts"] = list(final_dns_by_identity.values())
     data["dhcp"]["hosts"] = list(existing_dhcp_map.values())
 
@@ -1355,6 +1410,13 @@ def main():
         help="Audit entries between Pi-hole and input file, showing matches and differences",
     )
 
+    parser.add_argument(
+        "--aliases-file",
+        type=str,
+        default=None,
+        help="Optional companion DNS aliases file (defaults to caddy_aliases.txt beside input_file if present)",
+    )
+
     args = parser.parse_args()
 
     if args.export:
@@ -1363,7 +1425,19 @@ def main():
         audit_entries(args.input_file)
     else:
         dns_hosts, dhcp_hosts = parse_reservations(args.input_file)
-        update_pihole_toml(dns_hosts, dhcp_hosts, skip_conflicts=args.skip_conflicts)
+        aliases_path = args.aliases_file
+        if aliases_path is None:
+            aliases_path = os.path.join(
+                os.path.dirname(os.path.abspath(args.input_file)),
+                "caddy_aliases.txt",
+            )
+        extra_dns_hosts = parse_dns_aliases(aliases_path)
+        update_pihole_toml(
+            dns_hosts,
+            dhcp_hosts,
+            skip_conflicts=args.skip_conflicts,
+            extra_dns_hosts=extra_dns_hosts,
+        )
 
 
 if __name__ == "__main__":

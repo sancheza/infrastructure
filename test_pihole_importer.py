@@ -375,6 +375,37 @@ def test_check_lease_conflicts_skips_when_flag_enabled(tmp_path):
     assert "192.168.0.27" in filtered_dns[0]
 
 
+def test_parse_dns_aliases_and_merge_into_toml(tmp_path, monkeypatch):
+    """Companion caddy_aliases.txt entries merge cleanly into dns.hosts."""
+    aliases_file = tmp_path / "caddy_aliases.txt"
+    aliases_file.write_text(
+        "# Caddy aliases\n192.168.0.16 twenty.home.lan twenty\n192.168.0.16 bookstack\n",
+        encoding="utf-8",
+    )
+    toml_path = tmp_path / "pihole.toml"
+    _write_toml(
+        toml_path,
+        dhcp_hosts=["AA:BB:CC:DD:EE:01,192.168.1.50,myhost"],
+        dns_hosts=["192.168.1.50 myhost.home.lan myhost"],
+    )
+    monkeypatch.setattr(pi, "PIHOLE_TOML_PATH", str(toml_path))
+    _stub_subprocess(monkeypatch)
+
+    extra = pi.parse_dns_aliases(str(aliases_file))
+    assert extra == [
+        "192.168.0.16 twenty.home.lan twenty",
+        "192.168.0.16 bookstack.home.lan bookstack",
+    ]
+    pi.update_pihole_toml(
+        ["192.168.1.50 myhost.home.lan myhost"],
+        ["AA:BB:CC:DD:EE:01,192.168.1.50,myhost"],
+        extra_dns_hosts=extra,
+    )
+    data = toml.load(str(toml_path))
+    assert "192.168.0.16 twenty.home.lan twenty" in data["dns"]["hosts"]
+    assert "192.168.0.16 bookstack.home.lan bookstack" in data["dns"]["hosts"]
+
+
 
 # ---------- Direct invocation (pytest never executes this) ----------
 
