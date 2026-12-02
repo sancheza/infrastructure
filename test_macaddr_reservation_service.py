@@ -693,3 +693,33 @@ def test_find_free_ip_skips_arp_neighbor_for_different_mac(tmp_path, monkeypatch
     )
     assert free_ip == "192.168.0.4"
 
+
+def test_process_dns_alias_enforces_caddy_ip_and_idempotency(tmp_path, monkeypatch):
+    """POST /dns-aliases only permits config.caddy_ip, writes aliases, and is idempotent."""
+    config = _config(tmp_path, monkeypatch)
+
+    with pytest.raises(svc.ReservationError) as excinfo:
+        svc.process_dns_alias({"hostname": "twenty", "ip": "192.168.0.99"}, config, pihole_importer)
+    assert excinfo.value.status == 403
+
+    dry = svc.process_dns_alias({"hostname": "twenty", "dry_run": True}, config, pihole_importer)
+    assert dry["status"] == "dry-run"
+    assert dry["ip"] == "192.168.0.16"
+
+    created = svc.process_dns_alias({"hostname": "twenty"}, config, pihole_importer)
+    assert created["status"] == "created"
+    assert created["fqdn"] == "twenty.home.lan"
+    assert created["importer_ok"] is True
+
+    again = svc.process_dns_alias({"hostname": "twenty.home.lan"}, config, pihole_importer)
+    assert again["status"] == "exists"
+
+    queried = svc.query_dns_alias("twenty", config, pihole_importer)
+    assert queried == {
+        "status": "exists",
+        "ip": "192.168.0.16",
+        "fqdn": "twenty.home.lan",
+        "hostname": "twenty",
+    }
+
+
