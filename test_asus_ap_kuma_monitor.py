@@ -73,11 +73,11 @@ def test_version_flag():
     """Verify that -v and --version print version information and exit 0."""
     res_short = run_script("-v")
     assert res_short.returncode == 0
-    assert "asus_ap_kuma_monitor.sh version 1.2.0" in res_short.stdout
+    assert "asus_ap_kuma_monitor.sh version 1.3.0" in res_short.stdout
 
     res_long = run_script("--version")
     assert res_long.returncode == 0
-    assert "1.2.0" in res_long.stdout
+    assert "1.3.0" in res_long.stdout
 
 
 def test_invalid_argument():
@@ -230,6 +230,117 @@ def test_option_overrides_environment_and_env_file(tmp_path):
     assert res.returncode == 0, res.stdout + res.stderr
     assert "SSID 'FromOption' broadcasting" in res.stdout
     assert "SSID 'FromEnv5' broadcasting" in res.stdout
+
+
+def test_ssh_retry_recovers_on_subsequent_attempt(tmp_path, empty_env):
+    """Verify transient SSH failures retry and recover without failing the run."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    counter_file = tmp_path / "ssh_attempts.txt"
+    counter_file.write_text("0")
+    fake_ssh = bin_dir / "ssh"
+    fake_ssh.write_text(f"""#!/bin/bash
+n=$(cat "{counter_file}")
+n=$((n + 1))
+echo "$n" > "{counter_file}"
+if [ "$n" -lt 3 ]; then
+    echo "Connection timed out" >&2
+    exit 255
+fi
+cat << EOF
+Port 2:
+	mib: Port 2 MIB counters
+TxCRC      : 0
+RxCRC      : 0
+	link: port:2 link:up speed:1000baseT full-duplex
+===WIFI===
+ra0       RTWIFI SoftAP  ESSID:"ExampleNet"
+rai0      RTWIFI SoftAP  ESSID:"ExampleNet5"
+===STATS===
+EOF
+""")
+    fake_ssh.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+    res = run_script("--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:2",
+                     "--state-dir", str(tmp_path / "state"),
+                     "--ssh-retries", "2", "--ssh-backoff", "0", "--dry-run", env=env)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert counter_file.read_text().strip() == "3"
+    assert "SSH attempt 1/3 failed" in res.stdout
+    assert "All APs healthy" in res.stdout
+
+
+def test_consecutive_fail_threshold_holds_transient_then_pushes_down(tmp_path, empty_env):
+    """Verify Kuma down push is held until consecutive failures reach fail-threshold."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    should_fail = tmp_path / "fail.flag"
+    should_fail.write_text("1")
+    curl_log = tmp_path / "curl.log"
+
+    fake_ssh = bin_dir / "ssh"
+    fake_ssh.write_text(f"""#!/bin/bash
+if [ -f "{should_fail}" ]; then
+    echo "ssh failed" >&2
+    exit 255
+fi
+cat << EOF
+Port 2:
+	mib: Port 2 MIB counters
+TxCRC      : 0
+RxCRC      : 0
+	link: port:2 link:up speed:1000baseT full-duplex
+===WIFI===
+ra0       RTWIFI SoftAP  ESSID:"ExampleNet"
+rai0      RTWIFI SoftAP  ESSID:"ExampleNet5"
+===STATS===
+EOF
+""")
+    fake_ssh.chmod(0o755)
+
+    fake_curl = bin_dir / "curl"
+    fake_curl.write_text(f"""#!/bin/bash
+echo "$*" >> "{curl_log}"
+exit 0
+""")
+    fake_curl.chmod(0o755)
+
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+    state_dir = str(tmp_path / "state")
+    common = ["--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:2",
+              "--state-dir", state_dir, "--kuma-url", "http://kuma.local:3001/api/push/TOK",
+              "--ssh-retries", "1", "--ssh-backoff", "0", "--fail-threshold", "2"]
+
+    # Run 1 fails: holds down push, sends status=up with Transient_1_of_2
+    r1 = run_script(*common, env=env)
+    assert r1.returncode == 1
+    assert "Transient failure (1 of 2)" in r1.stdout
+    pushes = curl_log.read_text().splitlines()
+    assert len(pushes) == 1
+    assert "status=up" in pushes[0] and "Transient_1_of_2" in pushes[0]
+
+    # Run 2 fails: reaches threshold (2), sends status=down
+    r2 = run_script(*common, env=env)
+    assert r2.returncode == 1
+    pushes = curl_log.read_text().splitlines()
+    assert len(pushes) == 2
+    assert "status=down" in pushes[1] and "AP_127.0.0.1_SSH_Unreachable" in pushes[1]
+
+    # Run 3 recovers: resets fail counter and sends status=up OK_All_APs_1Gbps
+    should_fail.unlink()
+    r3 = run_script(*common, env=env)
+    assert r3.returncode == 0
+    pushes = curl_log.read_text().splitlines()
+    assert len(pushes) == 3
+    assert "status=up" in pushes[2] and "OK_All_APs_1Gbps" in pushes[2]
+
+    # Run 4 fails again: counter was reset, so held as 1 of 2 again
+    should_fail.write_text("1")
+    r4 = run_script(*common, env=env)
+    assert r4.returncode == 1
+    pushes = curl_log.read_text().splitlines()
+    assert len(pushes) == 4
+    assert "status=up" in pushes[3] and "Transient_1_of_2" in pushes[3]
 
 
 if __name__ == "__main__":

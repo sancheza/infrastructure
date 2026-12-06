@@ -17,6 +17,7 @@ A collection of scripts and tools designed for network administration, performan
 | Service Alerting & Monitoring | **[tvh_kuma_monitor.sh](#tvheadend--uptime-kuma-monitor)** | Linux (systemd)     | Bash       | Watches Tvheadend logs and pushes up/down status to Uptime Kuma. |
 | Service Alerting & Monitoring | **[scripts/kuma_status.py](#uptime-kuma-headless-status)** | Linux/macOS         | Python     | Headless inspection of Uptime Kuma monitors and active incidents. |
 | Operations & Lifecycle        | **[scripts/pve_ops.py](#proxmox-ve-lifecycle-operations)** | Proxmox VE          | Python     | Least-privilege API power lifecycle operations for Proxmox guests. |
+| Operations & Lifecycle        | **[scripts/proxmox_safe_reboot.py](#proxmox-safe-reboot)** | Proxmox VE          | Python     | Shut down all running VMs/LXCs cleanly and reboot the hypervisor. |
 | Backup                        | **[hosted_backup.py](#hosted-app-backup)**                 | Linux (systemd)     | Python     | Backs up hosted apps to restic repositories from per-app manifests. |
 
 ---
@@ -182,6 +183,20 @@ Why it's useful: Tvheadend can fail quietly (a tuner drops, a muxer crashes) wit
      sudo systemctl enable --now tvh-monitor.service
      ```
   4. Check status/logs with `systemctl status tvh-monitor` / `journalctl -u tvh-monitor -f`.
+
+### Operations & Lifecycle
+
+#### Proxmox Safe Reboot
+**File:** `scripts/proxmox_safe_reboot.py`
+
+What it does: cleanly shuts down every running QEMU VM and LXC container on a Proxmox VE host in parallel over a single multiplexed SSH `ControlMaster` connection (or locally on the host with `--local`), verifies zero guests remain running, flushes filesystems (`sync`), and reboots the hypervisor—falling back to `reboot -f` when host PID 1 `systemd` is wedged and refuses D-Bus reboots.
+
+- **Usage:** `python3 scripts/proxmox_safe_reboot.py [--host HOST] [--timeout SECONDS] [--local] [--no-reboot] [--no-force-reboot] [--dry-run]`
+  - `python3 scripts/proxmox_safe_reboot.py --dry-run`
+  - `python3 scripts/proxmox_safe_reboot.py`
+  - `python3 scripts/proxmox_safe_reboot.py --host root@192.168.0.6 --timeout 180`
+  - `python3 scripts/proxmox_safe_reboot.py --local --no-reboot`
+- **Tests:** `pytest tests/test_proxmox_safe_reboot.py`
 
 ### Backup
 

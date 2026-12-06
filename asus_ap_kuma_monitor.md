@@ -120,6 +120,7 @@ tail -5 ~/.local/state/asus_ap_kuma_monitor.log
 | `/home/<user>/infrastructure/.env` | Settings for this host (not committed) |
 | `/home/<user>/infrastructure/asus_ap_kuma_monitor.md` | Technical documentation |
 | `/tmp/asus_ap_crc_<IP>_port<PORT>.state` | CRC counter delta tracking state files |
+| `/tmp/asus_ap_fail_count.state` | Consecutive failure counter across runs |
 | `/home/<user>/.local/state/asus_ap_kuma_monitor.log` | Timestamped output of every cron run |
 | `~/.ssh/id_rsa` / `~/.ssh/id_ed25519` | SSH keys for the access points |
 
@@ -134,7 +135,7 @@ asus_ap_kuma_monitor.sh [OPTIONS]
 | Option | Argument | Description | Default |
 | :--- | :--- | :--- | :--- |
 | `-h, --help` | None | Show usage information and exit | N/A |
-| `-v, --version` | None | Show version string and exit | `1.2.0` |
+| `-v, --version` | None | Show version string and exit | `1.3.0` |
 | `-e, --env-file` | `<FILE>` | Read settings from this file | First existing `.env` (see section 3) |
 | `-k, --kuma-url` | `<URL>` | Uptime Kuma Push Monitor endpoint URL | `KUMA_URL` |
 | `-a, --aps` | `<IP:PORT,...>` | Comma-separated list of `AP_IP:BACKHAUL_PORT` | `ASUS_AP_LIST` |
@@ -144,6 +145,9 @@ asus_ap_kuma_monitor.sh [OPTIONS]
 | `-i, --identity` | `<KEY>` | SSH private key file path | Auto-detect (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`) |
 | `-c, --crc-threshold` | `<NUM>` | Maximum allowed CRC error delta between runs | `10` |
 | `-s, --state-dir` | `<DIR>` | Directory for state tracking files | `/tmp` |
+| `--ssh-retries` | `<NUM>` | SSH retry attempts after failure (`ASUS_AP_SSH_RETRIES`) | `2` |
+| `--ssh-backoff` | `<SEC>` | Seconds to wait between SSH retries (`ASUS_AP_SSH_BACKOFF`) | `2` |
+| `--fail-threshold` | `<NUM>` | Consecutive failed runs before pushing `down` (`ASUS_AP_FAIL_THRESHOLD`); earlier failures push `up` with a transient warning | `2` |
 | `-n, --dry-run` | None | Perform inspection without pushing to Uptime Kuma | `false` |
 | `-V, --verbose` | None | Output detailed diagnostic logging to stdout | `false` |
 

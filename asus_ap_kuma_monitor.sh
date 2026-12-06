@@ -25,13 +25,16 @@
 set -euo pipefail
 
 SCRIPT_NAME="asus_ap_kuma_monitor.sh"
-VERSION="1.2.0"
+VERSION="1.3.0"
 
 # Default Configuration
 DEFAULT_SSH_USER="admin"
 DEFAULT_SSH_KEY="${HOME}/.ssh/id_ed25519"
 DEFAULT_CRC_THRESHOLD=10
 DEFAULT_STATE_DIR="/tmp"
+DEFAULT_SSH_RETRIES=2
+DEFAULT_SSH_BACKOFF=2
+DEFAULT_FAIL_THRESHOLD=2
 
 # ADR 0020 Color Palette
 COLOR_RESET="\033[0m"
@@ -80,6 +83,9 @@ OPTIONS:
   -i, --identity <KEY>      SSH private key path (Default: auto-detect).
   -c, --crc-threshold <NUM> Maximum allowed CRC error delta between runs (Default: $DEFAULT_CRC_THRESHOLD).
   -s, --state-dir <DIR>     Directory for state tracking files (Default: $DEFAULT_STATE_DIR).
+      --ssh-retries <NUM>   SSH retry attempts on failure (Default: $DEFAULT_SSH_RETRIES).
+      --ssh-backoff <SEC>   Seconds to wait between SSH retries (Default: $DEFAULT_SSH_BACKOFF).
+      --fail-threshold <N>  Consecutive failed runs before pushing down (Default: $DEFAULT_FAIL_THRESHOLD).
   -n, --dry-run             Run health checks without pushing to Uptime Kuma.
   -V, --verbose             Enable detailed diagnostics output.
 
@@ -105,6 +111,9 @@ ASUS_AP_LIST="${ASUS_AP_LIST:-}"
 ASUS_AP_SSID_24="${ASUS_AP_SSID_24:-}"
 ASUS_AP_SSID_5="${ASUS_AP_SSID_5:-}"
 ASUS_AP_SSH_USER="${ASUS_AP_SSH_USER:-}"
+ASUS_AP_SSH_RETRIES="${ASUS_AP_SSH_RETRIES:-}"
+ASUS_AP_SSH_BACKOFF="${ASUS_AP_SSH_BACKOFF:-}"
+ASUS_AP_FAIL_THRESHOLD="${ASUS_AP_FAIL_THRESHOLD:-}"
 ENV_FILE=""
 SSH_KEY=""
 CRC_THRESHOLD="$DEFAULT_CRC_THRESHOLD"
@@ -158,6 +167,18 @@ while [[ $# -gt 0 ]]; do
             STATE_DIR="$2"
             shift 2
             ;;
+        --ssh-retries)
+            ASUS_AP_SSH_RETRIES="$2"
+            shift 2
+            ;;
+        --ssh-backoff)
+            ASUS_AP_SSH_BACKOFF="$2"
+            shift 2
+            ;;
+        --fail-threshold)
+            ASUS_AP_FAIL_THRESHOLD="$2"
+            shift 2
+            ;;
         -n|--dry-run)
             DRY_RUN=true
             shift
@@ -202,7 +223,7 @@ load_env_file() {
             value="${BASH_REMATCH[1]}"
         fi
         case "$key" in
-            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SSH_USER)
+            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD)
                 if [[ -z "${!key}" ]]; then
                     printf -v "$key" '%s' "$value"
                 fi
@@ -230,6 +251,22 @@ APS="$ASUS_AP_LIST"
 SSID_24="$ASUS_AP_SSID_24"
 SSID_5="$ASUS_AP_SSID_5"
 SSH_USER="${ASUS_AP_SSH_USER:-$DEFAULT_SSH_USER}"
+SSH_RETRIES="${ASUS_AP_SSH_RETRIES:-$DEFAULT_SSH_RETRIES}"
+SSH_BACKOFF="${ASUS_AP_SSH_BACKOFF:-$DEFAULT_SSH_BACKOFF}"
+FAIL_THRESHOLD="${ASUS_AP_FAIL_THRESHOLD:-$DEFAULT_FAIL_THRESHOLD}"
+
+for num_pair in "ssh-retries:${SSH_RETRIES}" "ssh-backoff:${SSH_BACKOFF}" "fail-threshold:${FAIL_THRESHOLD}" "crc-threshold:${CRC_THRESHOLD}"; do
+    opt_name="${num_pair%%:*}"
+    opt_val="${num_pair#*:}"
+    if [[ ! "$opt_val" =~ ^[0-9]+$ ]]; then
+        log_error "Invalid numeric value for --${opt_name}: ${opt_val}"
+        exit 1
+    fi
+done
+if [[ "$FAIL_THRESHOLD" -lt 1 ]]; then
+    log_error "--fail-threshold must be at least 1"
+    exit 1
+fi
 
 missing=()
 [[ -z "$APS" ]] && missing+=("access points (ASUS_AP_LIST or --aps)")
@@ -292,17 +329,35 @@ for ap_entry in "${AP_ARRAY[@]}"; do
         log_info "Inspecting AP at ${ap_ip} (monitored backhaul port: ${backhaul_port})..."
     fi
 
-    # 1. SSH Reachability & Switch Status
-    SSH_OPTS=(-o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+    # 1. SSH Reachability & Switch Status (with retries and short backoff)
+    SSH_OPTS=(-o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
     if [[ -n "$SSH_KEY" ]]; then
         SSH_OPTS+=(-i "$SSH_KEY")
     fi
 
     REMOTE_SCRIPT="swconfig dev switch0 show; echo '===WIFI==='; iwconfig ra0 2>/dev/null; iwconfig rai0 2>/dev/null; iwconfig ra1 2>/dev/null; iwconfig rai1 2>/dev/null; echo '===STATS==='; iwpriv rai0 stat 2>/dev/null; iwpriv rai1 stat 2>/dev/null"
-    
-    # shellcheck disable=SC2029  # REMOTE_SCRIPT is intended to expand on the client side
-    if ! raw_output=$(ssh "${SSH_OPTS[@]}" "${SSH_USER}@${ap_ip}" "$REMOTE_SCRIPT" 2>&1); then
-        log_error "AP ${ap_ip} is unreachable via SSH."
+
+    max_attempts=$((SSH_RETRIES + 1))
+    attempt=1
+    ssh_ok=false
+    raw_output=""
+    while [[ "$attempt" -le "$max_attempts" ]]; do
+        # shellcheck disable=SC2029  # REMOTE_SCRIPT is intended to expand on the client side
+        if raw_output=$(ssh "${SSH_OPTS[@]}" "${SSH_USER}@${ap_ip}" "$REMOTE_SCRIPT" 2>&1) && [[ "$raw_output" == *"===WIFI==="* ]]; then
+            ssh_ok=true
+            break
+        fi
+        if [[ "$attempt" -lt "$max_attempts" ]]; then
+            log_warn "AP ${ap_ip}: SSH attempt ${attempt}/${max_attempts} failed; retrying in ${SSH_BACKOFF}s..."
+            if [[ "$SSH_BACKOFF" -gt 0 ]]; then
+                sleep "$SSH_BACKOFF"
+            fi
+        fi
+        attempt=$((attempt + 1))
+    done
+
+    if [[ "$ssh_ok" != true ]]; then
+        log_error "AP ${ap_ip} is unreachable via SSH after ${max_attempts} attempt(s)."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSH_Unreachable"
         continue
@@ -378,7 +433,7 @@ for ap_entry in "${AP_ARRAY[@]}"; do
     fi
 
     # 4. Check Wi-Fi SSID Presence
-    if ! echo "$raw_output" | grep -qF "ESSID:\"${SSID_24}\""; then
+    if ! grep -qF "ESSID:\"${SSID_24}\"" <<< "$raw_output"; then
         log_error "AP ${ap_ip}: 2.4 GHz SSID '${SSID_24}' not broadcasting."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSID_2.4GHz_Down"
@@ -386,7 +441,7 @@ for ap_entry in "${AP_ARRAY[@]}"; do
         log_info "AP ${ap_ip}: 2.4 GHz SSID '${SSID_24}' broadcasting."
     fi
 
-    if ! echo "$raw_output" | grep -qF "ESSID:\"${SSID_5}\""; then
+    if ! grep -qF "ESSID:\"${SSID_5}\"" <<< "$raw_output"; then
         log_error "AP ${ap_ip}: 5 GHz SSID '${SSID_5}' not broadcasting."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSID_5GHz_Down"
@@ -403,11 +458,32 @@ if [[ "$START_TIME" =~ ^[0-9]{19}$ && "$END_TIME" =~ ^[0-9]{19}$ ]]; then
 fi
 
 # --- Report Outcome ---
+fail_state_file="${STATE_DIR}/asus_ap_fail_count.state"
+
 if [[ "$TOTAL_ERRORS" -gt 0 ]]; then
+    prev_fail_count=0
+    if [[ -f "$fail_state_file" ]]; then
+        read -r prev_fail_count < "$fail_state_file" 2>/dev/null || prev_fail_count=0
+        [[ "$prev_fail_count" =~ ^[0-9]+$ ]] || prev_fail_count=0
+    fi
+    new_fail_count=$((prev_fail_count + 1))
+    if [[ "$DRY_RUN" = false ]]; then
+        mkdir -p "$STATE_DIR"
+        printf "%s\n" "$new_fail_count" > "$fail_state_file"
+    fi
+
     log_error "Health check completed with ${TOTAL_ERRORS} issue(s). Reason: ${FIRST_ERROR_MSG}"
-    send_kuma "down" "$FIRST_ERROR_MSG" "$DURATION_MS"
+    if [[ "$new_fail_count" -lt "$FAIL_THRESHOLD" ]]; then
+        log_warn "Transient failure (${new_fail_count} of ${FAIL_THRESHOLD}); holding Kuma down push."
+        send_kuma "up" "Transient_${new_fail_count}_of_${FAIL_THRESHOLD}_${FIRST_ERROR_MSG}" "$DURATION_MS"
+    else
+        send_kuma "down" "$FIRST_ERROR_MSG" "$DURATION_MS"
+    fi
     exit 1
 else
+    if [[ "$DRY_RUN" = false ]]; then
+        rm -f "$fail_state_file"
+    fi
     log_info "All APs healthy: all backhaul links 1 Gbps, 0 critical CRC errors, all SSIDs broadcasting."
     send_kuma "up" "OK_All_APs_1Gbps" "$DURATION_MS"
     exit 0
