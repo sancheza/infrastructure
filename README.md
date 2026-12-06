@@ -18,6 +18,8 @@ A collection of scripts and tools designed for network administration, performan
 | Service Alerting & Monitoring | **[scripts/kuma_status.py](#uptime-kuma-headless-status)** | Linux/macOS         | Python     | Headless inspection of Uptime Kuma monitors and active incidents. |
 | Operations & Lifecycle        | **[scripts/pve_ops.py](#proxmox-ve-lifecycle-operations)** | Proxmox VE          | Python     | Least-privilege API power lifecycle operations for Proxmox guests. |
 | Operations & Lifecycle        | **[scripts/proxmox_safe_reboot.py](#proxmox-safe-reboot)** | Proxmox VE          | Python     | Shut down all running VMs/LXCs cleanly and reboot the hypervisor. |
+| Operations & Lifecycle        | **[scripts/ai_ops_ro_ssh.py](#read-only-ssh-via-openbao-ca)** | Linux / macOS   | Python     | Connect as `ai-ops-ro` using an ephemeral OpenBao-signed SSH cert. |
+| Infrastructure Configuration  | **[scripts/install_ai_ops_ro.sh](#read-only-linux-account-installer)** | Linux  | Bash       | Provision `ai-ops-ro` and OpenBao SSH User CA trust on `.10–.50`. |
 | Backup                        | **[hosted_backup.py](#hosted-app-backup)**                 | Linux (systemd)     | Python     | Backs up hosted apps to restic repositories from per-app manifests. |
 
 ---
@@ -197,6 +199,26 @@ What it does: cleanly shuts down every running QEMU VM and LXC container on a Pr
   - `python3 scripts/proxmox_safe_reboot.py --host root@192.168.0.6 --timeout 180`
   - `python3 scripts/proxmox_safe_reboot.py --local --no-reboot`
 - **Tests:** `pytest tests/test_proxmox_safe_reboot.py`
+
+#### Read-Only SSH via OpenBao CA
+**File:** `scripts/ai_ops_ro_ssh.py`
+
+What it does: logs in to OpenBao using the `ai-ops-ro-ssh` AppRole (`BAO_SSH_ROLE_ID` and `BAO_SSH_SECRET_ID` from `.env.ai` or the environment), generates an ephemeral Ed25519 keypair in a temporary directory, has OpenBao sign a 15-minute user certificate (`ssh/sign/ai-ops-ro`), executes `ssh` as `ai-ops-ro@<host>`, and deletes the keypair and certificate on exit.
+
+- **Usage:** `python3 scripts/ai_ops_ro_ssh.py --host <host> [--dry-run] [-- <command...>]`
+  - `python3 scripts/ai_ops_ro_ssh.py --host 192.168.0.23 --dry-run`
+  - `python3 scripts/ai_ops_ro_ssh.py --host 192.168.0.23 -- journalctl -n 20 --no-pager`
+- **Tests:** `pytest tests/test_ai_ops_ro_ssh.py`
+
+#### Read-Only Linux Account Installer
+**File:** `scripts/install_ai_ops_ro.sh`
+
+What it does: provisions the locked-password `ai-ops-ro` Linux account (`adm`, `systemd-journal`, optional `NOPASSWD: docker logs *`), installs an OpenBao SSH User CA (`TrustedUserCAKeys`), and can remove legacy static `authorized_keys` across `192.168.0.10 - .50` (excluding `.17` and `.18` by default).
+
+- **Usage:** `./scripts/install_ai_ops_ro.sh [--ca-pubkey FILE] [--pubkey FILE] [--remove-static-keys] [--docker-logs] [--host IP] [--sudo] [--dry-run]`
+  - `./scripts/install_ai_ops_ro.sh --ca-pubkey /tmp/openbao-ssh-ca.pub --docker-logs --host 192.168.0.23 --admin-user asanchez --sudo`
+  - `./scripts/install_ai_ops_ro.sh --remove-static-keys --host 192.168.0.23 --admin-user asanchez --sudo`
+- **Tests:** `pytest tests/test_ai_ops_ro_ssh.py` && `shellcheck scripts/install_ai_ops_ro.sh`
 
 ### Backup
 
