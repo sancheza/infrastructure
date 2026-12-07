@@ -13,7 +13,8 @@
 #   - OpenSSH client (ssh) and netcat (nc) with the -G option.
 #   - dig or host (optional) for reverse-DNS host names on each line.
 #   - An admin account that can log in to each target host as root, or with --sudo.
-#   - Docker is optional; --docker-logs is skipped on hosts that do not have it.
+#   - Docker is optional; --docker-logs is skipped on hosts without Docker and reported as
+#     FAILED on hosts that have Docker but no sudo/visudo.
 #
 # Defaults:
 #   With no options, uses ~/.ssh/id_ed25519_ai_ops.pub when that file exists and
@@ -47,7 +48,7 @@
 #   --no-docker-logs       Do not add the "sudo docker logs *" rule.
 #   --no-hostnames         Skip the reverse-DNS lookup; print each line with the IP only.
 
-VERSION="1.2.0"
+VERSION="1.3.0"
 ACCOUNT="ai-ops-ro"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-new)
 
@@ -134,9 +135,15 @@ if [ "$DOCKER_LOGS" = 1 ] && command -v docker >/dev/null 2>&1; then
   rule="$ACCOUNT ALL=(root) NOPASSWD: $(command -v docker) logs *"
   file="/etc/sudoers.d/$ACCOUNT"
   if ! grep -qsxF "$rule" "$file"; then
-    if [ "$DRY" = 1 ]; then did="$did add-docker-logs-rule"; else
+    if ! command -v visudo >/dev/null 2>&1 || ! command -v sudo >/dev/null 2>&1; then
+      echo "FAIL docker-logs: sudo/visudo not installed"
+    elif [ "$DRY" = 1 ]; then did="$did add-docker-logs-rule"; else
       tmp="$(mktemp)"; printf '%s\n' "$rule" > "$tmp"
-      if visudo -cf "$tmp" >/dev/null 2>&1; then install -m 440 -o root -g root "$tmp" "$file" && did="$did added-docker-logs-rule"; else echo "FAIL sudoers rule invalid"; fi
+      if visudo -cf "$tmp" >/dev/null 2>&1; then
+        install -m 440 -o root -g root "$tmp" "$file" && did="$did added-docker-logs-rule" || echo "FAIL docker-logs: could not write $file"
+      else
+        echo "FAIL docker-logs: visudo rejected rule"
+      fi
       rm -f "$tmp"
     fi
   fi
@@ -174,7 +181,7 @@ host_label() {
 }
 
 process_host() {
-  local ip="$1" out changes name prefix remote_cmd="bash -s"
+  local ip="$1" out changes name prefix remote_cmd="bash -s" fail
   name=""
   [ "$HOSTNAMES" = 1 ] && name="$(host_label "$ip")"
   prefix="$ip"
@@ -187,6 +194,11 @@ process_host() {
   out="$( { echo "ACCOUNT=$ACCOUNT"; echo "DRY=$DRY_FLAG"; echo "DOCKER_LOGS=$DOCKER_FLAG"; echo "REMOVE_STATIC=$REMOVE_STATIC_FLAG"; printf 'KEY=%q\n' "$KEY"; printf 'CA_KEY=%q\n' "$CA_KEY"; remote_script; } \
           | ssh "${SSH_OPTS[@]}" -p "$PORT" "$ADMIN_USER@$ip" "$remote_cmd" 2>&1 )" || true
   [ -n "$out" ] || out="login as $ADMIN_USER failed"
+  fail="$(printf '%s\n' "$out" | grep -m1 '^FAIL ' || true)"
+  if [ -n "$fail" ]; then
+    say "$C_RED" "$prefix  FAILED: ${fail#FAIL }"
+    return 0
+  fi
   out="$(printf '%s\n' "$out" | tail -n 1)"
   case "$out" in
     OK*)
