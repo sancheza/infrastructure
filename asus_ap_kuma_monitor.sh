@@ -25,7 +25,7 @@
 set -euo pipefail
 
 SCRIPT_NAME="asus_ap_kuma_monitor.sh"
-VERSION="1.3.0"
+VERSION="1.4.0"
 
 # Default Configuration
 DEFAULT_SSH_USER="admin"
@@ -35,6 +35,8 @@ DEFAULT_STATE_DIR="/tmp"
 DEFAULT_SSH_RETRIES=2
 DEFAULT_SSH_BACKOFF=2
 DEFAULT_FAIL_THRESHOLD=2
+DEFAULT_MAX_RUNTIME=45
+SSH_ATTEMPT_TIMEOUT=15
 
 # ADR 0020 Color Palette
 COLOR_RESET="\033[0m"
@@ -86,6 +88,8 @@ OPTIONS:
       --ssh-retries <NUM>   SSH retry attempts on failure (Default: $DEFAULT_SSH_RETRIES).
       --ssh-backoff <SEC>   Seconds to wait between SSH retries (Default: $DEFAULT_SSH_BACKOFF).
       --fail-threshold <N>  Consecutive failed runs before pushing down (Default: $DEFAULT_FAIL_THRESHOLD).
+      --max-runtime <SEC>   Stop SSH retries once the run has taken this long (.env: ASUS_AP_MAX_RUNTIME;
+                            Default: $DEFAULT_MAX_RUNTIME). Each SSH attempt is also capped at ${SSH_ATTEMPT_TIMEOUT}s.
   -n, --dry-run             Run health checks without pushing to Uptime Kuma.
   -V, --verbose             Enable detailed diagnostics output.
 
@@ -114,6 +118,7 @@ ASUS_AP_SSH_USER="${ASUS_AP_SSH_USER:-}"
 ASUS_AP_SSH_RETRIES="${ASUS_AP_SSH_RETRIES:-}"
 ASUS_AP_SSH_BACKOFF="${ASUS_AP_SSH_BACKOFF:-}"
 ASUS_AP_FAIL_THRESHOLD="${ASUS_AP_FAIL_THRESHOLD:-}"
+ASUS_AP_MAX_RUNTIME="${ASUS_AP_MAX_RUNTIME:-}"
 ENV_FILE=""
 SSH_KEY=""
 CRC_THRESHOLD="$DEFAULT_CRC_THRESHOLD"
@@ -179,6 +184,10 @@ while [[ $# -gt 0 ]]; do
             ASUS_AP_FAIL_THRESHOLD="$2"
             shift 2
             ;;
+        --max-runtime)
+            ASUS_AP_MAX_RUNTIME="$2"
+            shift 2
+            ;;
         -n|--dry-run)
             DRY_RUN=true
             shift
@@ -223,7 +232,7 @@ load_env_file() {
             value="${BASH_REMATCH[1]}"
         fi
         case "$key" in
-            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD)
+            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD|ASUS_AP_MAX_RUNTIME)
                 if [[ -z "${!key}" ]]; then
                     printf -v "$key" '%s' "$value"
                 fi
@@ -254,8 +263,9 @@ SSH_USER="${ASUS_AP_SSH_USER:-$DEFAULT_SSH_USER}"
 SSH_RETRIES="${ASUS_AP_SSH_RETRIES:-$DEFAULT_SSH_RETRIES}"
 SSH_BACKOFF="${ASUS_AP_SSH_BACKOFF:-$DEFAULT_SSH_BACKOFF}"
 FAIL_THRESHOLD="${ASUS_AP_FAIL_THRESHOLD:-$DEFAULT_FAIL_THRESHOLD}"
+MAX_RUNTIME="${ASUS_AP_MAX_RUNTIME:-$DEFAULT_MAX_RUNTIME}"
 
-for num_pair in "ssh-retries:${SSH_RETRIES}" "ssh-backoff:${SSH_BACKOFF}" "fail-threshold:${FAIL_THRESHOLD}" "crc-threshold:${CRC_THRESHOLD}"; do
+for num_pair in "ssh-retries:${SSH_RETRIES}" "ssh-backoff:${SSH_BACKOFF}" "fail-threshold:${FAIL_THRESHOLD}" "max-runtime:${MAX_RUNTIME}" "crc-threshold:${CRC_THRESHOLD}"; do
     opt_name="${num_pair%%:*}"
     opt_val="${num_pair#*:}"
     if [[ ! "$opt_val" =~ ^[0-9]+$ ]]; then
@@ -319,6 +329,13 @@ send_kuma() {
 TOTAL_ERRORS=0
 FIRST_ERROR_MSG=""
 START_TIME=$(date +%s%N 2>/dev/null || date +%s)
+RUN_START_S=$(date +%s)
+
+# Cap each SSH attempt so a stalled session cannot hold the run past the Kuma window.
+SSH_CMD=(ssh)
+if command -v timeout >/dev/null 2>&1; then
+    SSH_CMD=(timeout "$SSH_ATTEMPT_TIMEOUT" ssh)
+fi
 
 IFS="," read -ra AP_ARRAY <<< "$APS"
 
@@ -339,12 +356,18 @@ for ap_entry in "${AP_ARRAY[@]}"; do
 
     max_attempts=$((SSH_RETRIES + 1))
     attempt=1
+    attempt_count=0
     ssh_ok=false
     raw_output=""
     while [[ "$attempt" -le "$max_attempts" ]]; do
+        attempt_count="$attempt"
         # shellcheck disable=SC2029  # REMOTE_SCRIPT is intended to expand on the client side
-        if raw_output=$(ssh "${SSH_OPTS[@]}" "${SSH_USER}@${ap_ip}" "$REMOTE_SCRIPT" 2>&1) && [[ "$raw_output" == *"===WIFI==="* ]]; then
+        if raw_output=$("${SSH_CMD[@]}" "${SSH_OPTS[@]}" "${SSH_USER}@${ap_ip}" "$REMOTE_SCRIPT" 2>&1) && [[ "$raw_output" == *"===WIFI==="* ]]; then
             ssh_ok=true
+            break
+        fi
+        if [[ $(( $(date +%s) - RUN_START_S )) -ge "$MAX_RUNTIME" ]]; then
+            log_warn "AP ${ap_ip}: run time limit of ${MAX_RUNTIME}s reached after SSH attempt ${attempt}/${max_attempts}; no more retries."
             break
         fi
         if [[ "$attempt" -lt "$max_attempts" ]]; then
@@ -357,7 +380,7 @@ for ap_entry in "${AP_ARRAY[@]}"; do
     done
 
     if [[ "$ssh_ok" != true ]]; then
-        log_error "AP ${ap_ip} is unreachable via SSH after ${max_attempts} attempt(s)."
+        log_error "AP ${ap_ip} is unreachable via SSH after ${attempt_count} attempt(s)."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSH_Unreachable"
         continue

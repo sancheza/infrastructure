@@ -73,11 +73,11 @@ def test_version_flag():
     """Verify that -v and --version print version information and exit 0."""
     res_short = run_script("-v")
     assert res_short.returncode == 0
-    assert "asus_ap_kuma_monitor.sh version 1.3.0" in res_short.stdout
+    assert "asus_ap_kuma_monitor.sh version 1.4.0" in res_short.stdout
 
     res_long = run_script("--version")
     assert res_long.returncode == 0
-    assert "1.3.0" in res_long.stdout
+    assert "1.4.0" in res_long.stdout
 
 
 def test_invalid_argument():
@@ -345,3 +345,37 @@ exit 0
 
 if __name__ == "__main__":
     sys.exit(pytest.main(["-v", __file__]))
+
+
+def test_max_runtime_stops_retries(tmp_path, empty_env):
+    """Verify no retry starts once the run time limit is reached."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    counter_file = tmp_path / "ssh_attempts.txt"
+    counter_file.write_text("0")
+    fake_ssh = bin_dir / "ssh"
+    fake_ssh.write_text(f"""#!/bin/bash
+n=$(cat "{counter_file}")
+echo "$((n + 1))" > "{counter_file}"
+sleep 2
+echo "Connection timed out" >&2
+exit 255
+""")
+    fake_ssh.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+    res = run_script("--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:2",
+                     "--state-dir", str(tmp_path / "state"),
+                     "--ssh-retries", "5", "--ssh-backoff", "0",
+                     "--max-runtime", "1", "--dry-run", env=env)
+    assert res.returncode == 1, res.stdout + res.stderr
+    assert counter_file.read_text().strip() == "1"
+    assert "run time limit of 1s reached" in res.stdout
+    assert "unreachable via SSH after 1 attempt(s)" in res.stderr
+
+
+def test_invalid_max_runtime_rejected(empty_env):
+    """Verify a non-numeric --max-runtime is an error."""
+    res = run_script("--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:2",
+                     "--max-runtime", "soon", "--dry-run")
+    assert res.returncode == 1
+    assert "Invalid numeric value for --max-runtime" in res.stderr
