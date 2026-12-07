@@ -1,6 +1,7 @@
 """Unit tests for scripts/ai_ops_ro_ssh.py and scripts/install_ai_ops_ro.sh."""
 
 import importlib.util
+import os
 from pathlib import Path
 import stat
 import subprocess
@@ -136,10 +137,76 @@ def test_installer_help_version_and_validation(tmp_path: Path) -> None:
     assert help_res.returncode == 0
     assert "--ca-pubkey" in help_res.stdout
     assert "--remove-static-keys" in help_res.stdout
+    assert "--no-docker-logs" in help_res.stdout
+    assert "--no-hostnames" in help_res.stdout
+    assert "--range" in help_res.stdout
+    assert "--first" not in help_res.stdout
+    assert "--last" not in help_res.stdout
+    assert "id_ed25519_ai_ops.pub" in help_res.stdout
 
     ver_res = subprocess.run([str(INSTALLER), "--version"], capture_output=True, text=True, check=False)
     assert ver_res.returncode == 0
-    assert "1.1.0" in ver_res.stdout
+    assert "1.2.0" in ver_res.stdout
 
-    bad_res = subprocess.run([str(INSTALLER), "--dry-run"], capture_output=True, text=True, check=False)
+    no_default_key = {**os.environ, "HOME": str(tmp_path)}
+    bad_res = subprocess.run(
+        [str(INSTALLER), "--dry-run"], capture_output=True, text=True, check=False, env=no_default_key
+    )
     assert bad_res.returncode == 2
+
+
+def test_installer_uses_default_pubkey_when_present(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".ssh" / "id_ed25519_ai_ops.pub").write_text("ssh-ed25519 AAAAtest default\n", encoding="utf-8")
+    env = {**os.environ, "HOME": str(home)}
+    res = subprocess.run(
+        [str(INSTALLER), "--dry-run", "--host", "127.0.0.1", "--port", "1", "--no-hostnames"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    assert res.returncode == 0
+    assert "Scanning 1 address" in res.stdout
+    assert "127.0.0.1  unreachable" in res.stdout
+    assert "not found" not in res.stderr
+
+
+def test_installer_rejects_bad_range(tmp_path: Path) -> None:
+    env = {**os.environ, "HOME": str(tmp_path)}
+    for bad in ("50-10", "abc", "10", "0-300", "10-", "-50"):
+        res = subprocess.run(
+            [str(INSTALLER), "--dry-run", "--range", bad],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        assert res.returncode == 2, bad
+        assert "--range" in res.stderr, bad
+
+
+def test_installer_accepts_leading_zero_octet(tmp_path: Path) -> None:
+    key = tmp_path / "k.pub"
+    key.write_text("ssh-ed25519 AAAA\n", encoding="utf-8")
+    res = subprocess.run(
+        [
+            str(INSTALLER),
+            "--dry-run",
+            "--range",
+            "08-08",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "1",
+            "--no-hostnames",
+            "--pubkey",
+            str(key),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0
+    assert "value too great" not in res.stderr

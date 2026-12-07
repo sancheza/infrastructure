@@ -213,10 +213,12 @@ What it does: logs in to OpenBao using the `ai-ops-ro-ssh` AppRole (`BAO_SSH_ROL
 #### Read-Only Linux Account Installer
 **File:** `scripts/install_ai_ops_ro.sh`
 
-What it does: provisions the locked-password `ai-ops-ro` Linux account (`adm`, `systemd-journal`, optional `NOPASSWD: docker logs *`), installs an OpenBao SSH User CA (`TrustedUserCAKeys`), and can remove legacy static `authorized_keys` across `192.168.0.10 - .50` (excluding `.17` and `.18` by default).
+What it does: provisions the locked-password `ai-ops-ro` Linux account (`adm`, `systemd-journal`, and `NOPASSWD: docker logs *`), installs an OpenBao SSH User CA (`TrustedUserCAKeys`), and can remove legacy static `authorized_keys` across `192.168.0.10 - .50` (excluding `.17` and `.18` by default).
 
-- **Usage:** `./scripts/install_ai_ops_ro.sh [--ca-pubkey FILE] [--pubkey FILE] [--remove-static-keys] [--docker-logs] [--host IP] [--sudo] [--dry-run]`
-  - `./scripts/install_ai_ops_ro.sh --ca-pubkey /tmp/openbao-ssh-ca.pub --docker-logs --host 192.168.0.23 --admin-user asanchez --sudo`
+- **Defaults:** with no flags it uses `~/.ssh/id_ed25519_ai_ops.pub` when present and adds the `sudo docker logs *` rule. Pass `--no-docker-logs` to skip the sudoers rule. Each report line shows the host's reverse-DNS name; pass `--no-hostnames` to print the IP only. On a terminal, lines are colored (green = already provisioned, amber = changes pending or unreachable, red = error); colors are off when piped, with `NO_COLOR`, or `TERM=dumb`.
+- **Usage:** `./scripts/install_ai_ops_ro.sh [--ca-pubkey FILE] [--pubkey FILE] [--remove-static-keys] [--docker-logs|--no-docker-logs] [--no-hostnames] [--range N-M] [--host IP] [--sudo] [--dry-run]`
+  - `./scripts/install_ai_ops_ro.sh --host 192.168.0.23 --admin-user asanchez --sudo`
+  - `./scripts/install_ai_ops_ro.sh --ca-pubkey /tmp/openbao-ssh-ca.pub --host 192.168.0.23 --admin-user asanchez --sudo`
   - `./scripts/install_ai_ops_ro.sh --remove-static-keys --host 192.168.0.23 --admin-user asanchez --sudo`
 - **Tests:** `pytest tests/test_ai_ops_ro_ssh.py` && `shellcheck scripts/install_ai_ops_ro.sh`
 

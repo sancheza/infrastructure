@@ -8,29 +8,59 @@
 # public key (--ca-pubkey), removing static authorized_keys (--remove-static-keys), and
 # optionally granting passwordless "sudo docker logs *" (--docker-logs).
 #
+# Requirements:
+#   - bash 3.2 or later on the machine that runs this script.
+#   - OpenSSH client (ssh) and netcat (nc) with the -G option.
+#   - dig or host (optional) for reverse-DNS host names on each line.
+#   - An admin account that can log in to each target host as root, or with --sudo.
+#   - Docker is optional; --docker-logs is skipped on hosts that do not have it.
+#
+# Defaults:
+#   With no options, uses ~/.ssh/id_ed25519_ai_ops.pub when that file exists and
+#   adds the "sudo docker logs *" rule. Range 192.168.0.10-192.168.0.50 (--range 10-50), minus .17/.18.
+#   Each line shows the host's reverse-DNS name when the resolver has one.
+#   Colors (green = already provisioned, amber = changes pending or unreachable, red = error)
+#   are used only on a terminal; they are off when piped, with NO_COLOR, or TERM=dumb.
+#
 # Usage:
 #   install_ai_ops_ro.sh [-h|--help] [-v|--version] [--dry-run]
 #                        [--pubkey FILE] [--ca-pubkey FILE] [--remove-static-keys]
-#                        [--first N] [--last N] [--prefix 192.168.0] [--exclude IP,IP]
+#                        [--range N-M] [--prefix 192.168.0] [--exclude IP,IP]
 #                        [--admin-user USER] [--sudo] [--port N] [--host ADDRESS ...]
-#                        [--docker-logs]
+#                        [--docker-logs] [--no-docker-logs] [--no-hostnames]
 #
-#   --pubkey FILE          Optional static SSH public key line to add to authorized_keys.
+#   -h, --help             Print this help and exit.
+#   -v, --version          Print version and exit.
+#   --pubkey FILE          Static SSH public key to add to authorized_keys.
+#                          Default ~/.ssh/id_ed25519_ai_ops.pub when it exists.
 #   --ca-pubkey FILE       OpenBao SSH CA public key to install at /etc/ssh/trusted-user-ca-keys.pub.
 #   --remove-static-keys   Remove /home/ai-ops-ro/.ssh/authorized_keys during CA cutover.
-#   --dry-run              Report what would change on each host; change nothing.
-#   --first/--last         Last octet range to scan. Default 10 to 50.
+#   --dry-run              Per host, report changes needed, already provisioned, or unreachable; change nothing.
+#   --range N-M            Final-octet range to scan, e.g. 10-50. Default 10-50.
 #   --prefix               First three octets. Default 192.168.0.
 #   --exclude IP,IP        Comma-separated IPs to skip in range scans. Default 192.168.0.17,192.168.0.18.
 #   --admin-user USER      Account used to make the change. Default root.
 #   --sudo                 Run remote payload via "sudo bash -s" (for non-root admin user).
 #   --port N               SSH port. Default 22.
 #   --host ADDRESS         Only this address (repeatable). Replaces the range.
-#   --docker-logs          Also allow "sudo docker logs *" for ai-ops-ro.
+#   --docker-logs          Allow "sudo docker logs *" for ai-ops-ro. On by default.
+#   --no-docker-logs       Do not add the "sudo docker logs *" rule.
+#   --no-hostnames         Skip the reverse-DNS lookup; print each line with the IP only.
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 ACCOUNT="ai-ops-ro"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-new)
+
+USE_COLOR=0
+if [ -t 1 ] || { [ -n "${FORCE_COLOR:-}" ] && [ "${FORCE_COLOR}" != 0 ]; }; then USE_COLOR=1; fi
+if [ -n "${NO_COLOR:-}" ] || [ "${TERM:-}" = "dumb" ]; then USE_COLOR=0; fi
+if [ "$USE_COLOR" = 1 ]; then
+  C_RESET=$'\033[0m'; C_RED=$'\033[31m'; C_AMBER=$'\033[38;5;214m'; C_GREEN=$'\033[32m'
+else
+  C_RESET=""; C_RED=""; C_AMBER=""; C_GREEN=""
+fi
+
+say() { printf '%s%s%s\n' "$1" "$2" "$C_RESET"; }
 
 usage() { sed -n '3,/^VERSION=/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
@@ -132,24 +162,50 @@ is_excluded() {
   return 1
 }
 
+host_label() {
+  local ip="$1" name=""
+  if command -v dig >/dev/null 2>&1; then
+    name="$(dig +short +time=1 +tries=1 -x "$ip" 2>/dev/null | sed 's/\.$//' | head -n 1)"
+  fi
+  if [ -z "$name" ] && command -v host >/dev/null 2>&1; then
+    name="$(host "$ip" 2>/dev/null | awk '/name pointer/ {sub(/\.$/,"",$NF); print $NF; exit}')"
+  fi
+  printf '%s' "$name"
+}
+
 process_host() {
-  local ip="$1" out remote_cmd="bash -s"
-  if ! nc -z -G 2 "$ip" "$PORT" >/dev/null 2>&1; then return 0; fi
+  local ip="$1" out changes name prefix remote_cmd="bash -s"
+  name=""
+  [ "$HOSTNAMES" = 1 ] && name="$(host_label "$ip")"
+  prefix="$ip"
+  [ -n "$name" ] && prefix="$ip  $name"
+  if ! nc -z -G 2 "$ip" "$PORT" >/dev/null 2>&1; then
+    say "$C_AMBER" "$prefix  unreachable (no answer on port $PORT)"
+    return 0
+  fi
   [ "$USE_SUDO" = 1 ] && remote_cmd="sudo bash -s"
   out="$( { echo "ACCOUNT=$ACCOUNT"; echo "DRY=$DRY_FLAG"; echo "DOCKER_LOGS=$DOCKER_FLAG"; echo "REMOVE_STATIC=$REMOVE_STATIC_FLAG"; printf 'KEY=%q\n' "$KEY"; printf 'CA_KEY=%q\n' "$CA_KEY"; remote_script; } \
           | ssh "${SSH_OPTS[@]}" -p "$PORT" "$ADMIN_USER@$ip" "$remote_cmd" 2>&1 )" || true
   [ -n "$out" ] || out="login as $ADMIN_USER failed"
   out="$(printf '%s\n' "$out" | tail -n 1)"
   case "$out" in
-    OK*)   echo "$ip  ${DRY_LABEL}${out#OK }" ;;
-    SKIP*) echo "$ip  skipped (${out#SKIP })" ;;
-    *)     echo "$ip  NOT CHANGED: $out" ;;
+    OK*)
+      changes="${out#OK }"
+      if [ "$changes" = "nothing-to-change" ]; then
+        say "$C_GREEN" "$prefix  already provisioned"
+      else
+        say "$C_AMBER" "$prefix  ${DRY_LABEL}${changes}"
+      fi
+      ;;
+    SKIP*) say "" "$prefix  skipped (${out#SKIP })" ;;
+    *)     say "$C_RED" "$prefix  NOT CHANGED: $out" ;;
   esac
 }
 
 main() {
-  local pubkey="" ca_pubkey="" first=10 last=50 prefix="192.168.0" hosts=() ip
-  ADMIN_USER=root; PORT=22; DRY_FLAG=0; DOCKER_FLAG=0; REMOVE_STATIC_FLAG=0; USE_SUDO=0
+  local pubkey="" ca_pubkey="" range="10-50" prefix="192.168.0" hosts=() ip first last
+  local default_pubkey="$HOME/.ssh/id_ed25519_ai_ops.pub"
+  ADMIN_USER=root; PORT=22; DRY_FLAG=0; DOCKER_FLAG=1; REMOVE_STATIC_FLAG=0; USE_SUDO=0; HOSTNAMES=1
   DRY_LABEL=""; KEY=""; CA_KEY=""; EXCLUDE="192.168.0.17,192.168.0.18"
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -157,13 +213,14 @@ main() {
       -v|--version) echo "install_ai_ops_ro.sh $VERSION"; return 0 ;;
       --dry-run) DRY_FLAG=1; DRY_LABEL="would: " ;;
       --docker-logs) DOCKER_FLAG=1 ;;
+      --no-docker-logs) DOCKER_FLAG=0 ;;
+      --no-hostnames) HOSTNAMES=0 ;;
       --remove-static-keys) REMOVE_STATIC_FLAG=1 ;;
       --sudo) USE_SUDO=1 ;;
       --pubkey) pubkey="${2:-}"; shift ;;
       --ca-pubkey) ca_pubkey="${2:-}"; shift ;;
       --exclude) EXCLUDE="${2:-}"; shift ;;
-      --first) first="${2:-}"; shift ;;
-      --last) last="${2:-}"; shift ;;
+      --range) range="${2:-}"; shift ;;
       --prefix) prefix="${2:-}"; shift ;;
       --admin-user) ADMIN_USER="${2:-}"; shift ;;
       --port) PORT="${2:-}"; shift ;;
@@ -172,8 +229,20 @@ main() {
     esac
     shift
   done
+  case "$range" in *-*) ;; *) echo "--range must be MIN-MAX, e.g. 10-50" >&2; return 2 ;; esac
+  first="${range%-*}"; last="${range#*-}"
+  case "$first" in ''|*[!0-9]*) echo "--range must be MIN-MAX with digits, e.g. 10-50" >&2; return 2 ;; esac
+  case "$last" in ''|*[!0-9]*) echo "--range must be MIN-MAX with digits, e.g. 10-50" >&2; return 2 ;; esac
+  first=$((10#$first)); last=$((10#$last))
+  if [ "$first" -gt "$last" ] || [ "$last" -gt 255 ]; then
+    echo "--range must satisfy MIN <= MAX <= 255" >&2
+    return 2
+  fi
+  if [ -z "$pubkey" ] && [ "$REMOVE_STATIC_FLAG" = 0 ] && [ -r "$default_pubkey" ]; then
+    pubkey="$default_pubkey"
+  fi
   if [ -z "$pubkey" ] && [ -z "$ca_pubkey" ] && [ "$REMOVE_STATIC_FLAG" = 0 ]; then
-    echo "Pass at least one of --pubkey, --ca-pubkey, or --remove-static-keys" >&2
+    echo "Pass --pubkey FILE, --ca-pubkey FILE, or --remove-static-keys (default key $default_pubkey not found)" >&2
     return 2
   fi
   [ -n "$pubkey" ] && KEY="$(validate_key_file "$pubkey" "--pubkey")" || [ -z "$pubkey" ] || return 2
