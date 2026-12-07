@@ -29,7 +29,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
 import urllib.request
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE = REPO_ROOT / ".env.ai"
 DEFAULT_OPENBAO_URL = "https://openbao.home.lan"
@@ -165,14 +165,46 @@ def run_local(argv: Sequence[str]) -> int:
     return done.returncode
 
 
+def describe_credential_source(env_file: Path) -> str:
+    """Describes where `BAO_SSH_ROLE_ID` and `BAO_SSH_SECRET_ID` come from without reading secrets."""
+    in_env = bool(os.environ.get("BAO_SSH_ROLE_ID", "").strip() and os.environ.get("BAO_SSH_SECRET_ID", "").strip())
+    partial_env = bool(os.environ.get("BAO_SSH_ROLE_ID", "").strip() or os.environ.get("BAO_SSH_SECRET_ID", "").strip())
+    if in_env:
+        return "environment variables (BAO_SSH_ROLE_ID, BAO_SSH_SECRET_ID)"
+    if partial_env:
+        return f"environment variables + {env_file}"
+    return f"env file {env_file}"
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Builds the CLI argument parser."""
     parser = argparse.ArgumentParser(
-        description="Connect to a host as read-only `ai-ops-ro` using a 15-min OpenBao SSH cert.",
+        description=(
+            "Connect to a Linux host as the read-only `ai-ops-ro` user using an ephemeral\n"
+            "Ed25519 keypair signed for 15 minutes by OpenBao's SSH User CA (`ssh/sign/ai-ops-ro`).\n\n"
+            "How authentication works:\n"
+            "  1. Load credentials: reads `BAO_SSH_ROLE_ID` and `BAO_SSH_SECRET_ID` from\n"
+            "     environment variables first, falling back to `--env-file` (default `.env.ai`).\n"
+            "  2. OpenBao AppRole login: exchanges those credentials at\n"
+            "     POST <openbao-url>/v1/auth/approle/login for a short-lived `X-Vault-Token`\n"
+            "     (15m TTL, bound to `192.168.0.0/24`). Secrets and tokens are never printed.\n"
+            "  3. Ephemeral keypair: generates a temporary Ed25519 keypair in a mode-0700\n"
+            "     temp directory via `ssh-keygen` (no persistent `ai-ops-ro` key on disk).\n"
+            "  4. SSH CA signing: sends only the temporary public key to\n"
+            "     POST <openbao-url>/v1/ssh/sign/ai-ops-ro, receiving a 15-minute OpenSSH\n"
+            "     user certificate restricted to principal `ai-ops-ro` (`permit-pty` only).\n"
+            "  5. Target login & cleanup: runs `ssh` with `-i <temp_key> -o IdentitiesOnly=yes`\n"
+            "     and `-o CertificateFile=<temp_cert>`; target hosts verify OpenBao's CA in\n"
+            "     `/etc/ssh/trusted-user-ca-keys.pub`. All temporary key/cert files are deleted\n"
+            "     immediately when `ssh` exits.\n\n"
+            "TLS CA selection: uses `--ca-file` if given, `openbao-ca.pem` for direct\n"
+            "`openbao-lxc` / `192.168.0.18` URLs, Caddy's `caddy-root.pem` if present for\n"
+            "`openbao.home.lan`, or system trust roots otherwise."
+        ),
         epilog=(
             "Examples:\n"
-            "  %(prog)s --host 192.168.0.23 --dry-run\n"
-            "  %(prog)s --host 192.168.0.23 -- journalctl -n 20 --no-pager\n"
+            "  %(prog)s --host homarr-lxc --dry-run --verbose\n"
+            "  %(prog)s --host 192.168.0.23 --verbose -- journalctl -n 20 --no-pager\n"
             "  %(prog)s --host twenty-lxc -- sudo docker logs --tail 50 twenty-twenty-1"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -194,8 +226,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--ca-file", type=Path, default=None, help="CA certificate PEM for OpenBao TLS")
     parser.add_argument("--insecure", action="store_true", help="Skip OpenBao TLS certificate verification")
-    parser.add_argument("--dry-run", action="store_true", help="Mint/verify cert path without opening SSH")
-    parser.add_argument("--verbose", action="store_true", help="Print diagnostic progress")
+    parser.add_argument("--dry-run", action="store_true", help="Mint and sign cert, then print SSH command without connecting")
+    parser.add_argument("--verbose", action="store_true", help="Print step-by-step progress during token, keypair, and cert acquisition")
     parser.add_argument("remote_cmd", nargs=argparse.REMAINDER, help="Optional remote command to run")
     return parser
 
@@ -222,6 +254,11 @@ def main(
     if remote_cmd and remote_cmd[0] == "--":
         remote_cmd = remote_cmd[1:]
 
+    if args.verbose:
+        log("INFO", f"Step 1/5: Loaded ai-ops-ro-ssh AppRole credentials from {describe_credential_source(args.env_file)}.")
+        tls_desc = "INSECURE (TLS verification disabled)" if args.insecure else (str(ca_file) if ca_file else "system CA bundle")
+        log("INFO", f"Step 2/5: Requesting short-lived OpenBao token via POST {args.openbao_url.rstrip('/')}/v1/auth/approle/login (TLS CA: {tls_desc})...")
+
     try:
         login = api_call(
             args.openbao_url,
@@ -236,7 +273,22 @@ def main(
         log("ERROR", f"OpenBao AppRole login failed ({type(exc).__name__}).", stream=sys.stderr)
         return 1
 
+    if args.verbose:
+        auth_info = login.get("auth") if isinstance(login, dict) else {}
+        ttl = auth_info.get("lease_duration") if isinstance(auth_info, dict) else None
+        policies = auth_info.get("policies") if isinstance(auth_info, dict) else None
+        details = []
+        if ttl is not None:
+            details.append(f"TTL: {ttl}s")
+        if policies:
+            details.append(f"policies: {','.join(policies)}")
+        suffix = f" ({', '.join(details)})" if details else ""
+        log("INFO", f"Step 2/5: Acquired OpenBao client token in memory{suffix}.")
+
+    rc = 0
+    cleaned_dir: Optional[str] = None
     with tempfile.TemporaryDirectory(prefix="ai-ops-ro-") as tmpdir:
+        cleaned_dir = tmpdir
         os.chmod(tmpdir, 0o700)
         key_path = Path(tmpdir) / "id_ed25519"
         pub_path = Path(tmpdir) / "id_ed25519.pub"
@@ -246,6 +298,10 @@ def main(
         if runner(keygen_cmd) != 0:
             log("ERROR", "ssh-keygen failed to create ephemeral keypair.", stream=sys.stderr)
             return 1
+
+        if args.verbose:
+            log("INFO", f"Step 3/5: Generated ephemeral Ed25519 keypair in mode-0700 directory {tmpdir}.")
+            log("INFO", f"Step 4/5: Requesting signed SSH certificate via POST {args.openbao_url.rstrip('/')}/v1/ssh/sign/{SSH_ROLE} for principal '{args.user}'...")
 
         try:
             pubkey = pub_path.read_text(encoding="utf-8").strip()
@@ -264,6 +320,12 @@ def main(
 
         cert_path.write_text(signed_key if signed_key.endswith("\n") else f"{signed_key}\n", encoding="utf-8")
         os.chmod(cert_path, 0o600)
+
+        if args.verbose:
+            data_info = signed.get("data") if isinstance(signed, dict) else {}
+            serial = data_info.get("serial_number") if isinstance(data_info, dict) else None
+            serial_note = f" (serial: {serial})" if serial else ""
+            log("INFO", f"Step 4/5: Wrote 15-minute signed SSH certificate{serial_note} to {cert_path} (mode 0600).")
 
         ssh_cmd: List[str] = [
             "ssh",
@@ -285,11 +347,14 @@ def main(
 
         if args.dry_run:
             log("INFO", f"[DRY-RUN] Signed ephemeral cert via OpenBao; would run: ssh -p {args.port} {args.user}@{args.host} {' '.join(remote_cmd)}".strip())
-            return 0
+        else:
+            if args.verbose:
+                log("INFO", f"Step 5/5: Connecting as {args.user}@{args.host}:{args.port} using ephemeral keypair and OpenBao cert...")
+            rc = runner(ssh_cmd)
 
-        if args.verbose:
-            log("INFO", f"Signed ephemeral cert for {args.user}@{args.host}; connecting...")
-        return runner(ssh_cmd)
+    if args.verbose and cleaned_dir:
+        log("INFO", f"Step 5/5: Removed ephemeral keypair and signed certificate from {cleaned_dir}.")
+    return rc
 
 
 if __name__ == "__main__":

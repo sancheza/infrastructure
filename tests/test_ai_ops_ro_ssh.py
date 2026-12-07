@@ -132,6 +132,46 @@ def test_dry_run_signs_without_running_ssh(tmp_path: Path, capsys: pytest.Captur
     assert "[DRY-RUN]" in capsys.readouterr().out
 
 
+def test_help_explains_token_and_cert_workflow() -> None:
+    help_res = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
+    assert help_res.returncode == 0
+    assert "auth/approle/login" in help_res.stdout
+    assert "ssh/sign/ai-ops-ro" in help_res.stdout
+    assert "BAO_SSH_ROLE_ID" in help_res.stdout
+    assert "trusted-user-ca-keys.pub" in help_res.stdout
+
+
+def test_verbose_logs_each_step_without_exposing_secrets(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+    env_file = tmp_path / ".env.ai"
+    env_file.write_text("BAO_SSH_ROLE_ID=role-xyz\nBAO_SSH_SECRET_ID=secret-xyz\n", encoding="utf-8")
+
+    def fake_api(address, path, ca_file, insecure=False, token=None, body=None):
+        if path == "auth/approle/login":
+            return {"auth": {"client_token": "tok-secret-value", "lease_duration": 900, "policies": ["ai-ops-ro-ssh"]}}
+        return {"data": {"signed_key": "ssh-ed25519-cert-v01@openssh.com AAAA", "serial_number": "12345"}}
+
+    def fake_runner(argv):
+        if argv[0] == "ssh-keygen":
+            kp = Path(argv[argv.index("-f") + 1])
+            kp.write_text("k", encoding="utf-8")
+            Path(f"{kp}.pub").write_text("ssh-ed25519 AAA", encoding="utf-8")
+            return 0
+        return 0
+
+    rc = mod.main(
+        ["--host", "homarr-lxc", "--env-file", str(env_file), "--verbose"],
+        api_call=fake_api,
+        runner=fake_runner,
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    for step in ("Step 1/5:", "Step 2/5:", "Step 3/5:", "Step 4/5:", "Step 5/5:", "TTL: 900s", "serial: 12345", "Removed ephemeral keypair"):
+        assert step in out
+    assert "role-xyz" not in out
+    assert "secret-xyz" not in out
+    assert "tok-secret-value" not in out
+
+
 def test_installer_help_version_and_validation(tmp_path: Path) -> None:
     help_res = subprocess.run([str(INSTALLER), "--help"], capture_output=True, text=True, check=False)
     assert help_res.returncode == 0
@@ -146,7 +186,7 @@ def test_installer_help_version_and_validation(tmp_path: Path) -> None:
 
     ver_res = subprocess.run([str(INSTALLER), "--version"], capture_output=True, text=True, check=False)
     assert ver_res.returncode == 0
-    assert "1.2.0" in ver_res.stdout
+    assert "1.3.0" in ver_res.stdout
 
     no_default_key = {**os.environ, "HOME": str(tmp_path)}
     bad_res = subprocess.run(
