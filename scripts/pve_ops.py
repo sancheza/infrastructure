@@ -20,15 +20,18 @@ import json
 import os
 from pathlib import Path
 import sys
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from core import env_file
 from core.pve_client import PveClient, PveClientError, PveForbiddenError
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+DEFAULT_ENV_FILE = REPO_ROOT / ".env.ai"
+AI_TOKEN_NAME = "PVE_AI_OPS_TOKEN"
 
 # ADR 0020 Colors
 COLOR_GREEN = "\033[32m"
@@ -82,7 +85,15 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--token",
         default=os.environ.get("PVE_API_TOKEN"),
-        help="Proxmox API token in format user@realm!id=secret (default: $PVE_API_TOKEN)",
+        help="Proxmox API token in format user@realm!id=secret (default: $PVE_API_TOKEN, then "
+             "$PVE_AI_OPS_TOKEN, then PVE_AI_OPS_TOKEN in --env-file)",
+    )
+    parser.add_argument(
+        "--env-file",
+        type=Path,
+        default=DEFAULT_ENV_FILE,
+        help="Credentials file read for PVE_AI_OPS_TOKEN and PVE_FINGERPRINT when they are not in the "
+             "environment (default: %(default)s). The values are never printed.",
     )
     parser.add_argument(
         "--fingerprint",
@@ -127,9 +138,25 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     return args
 
 
+def resolve_credentials(args: argparse.Namespace, environ: Dict[str, str]) -> None:
+    """Fills `args.token` and `args.fingerprint` from the environment, then the credentials file.
+
+    Args:
+        args: Parsed arguments; `token` and `fingerprint` are set in place when empty.
+        environ: The process environment.
+    """
+    from_file = env_file.read_env_file(args.env_file)
+    if not args.token:
+        args.token = (environ.get("PVE_API_TOKEN") or environ.get(AI_TOKEN_NAME)
+                      or from_file.get(AI_TOKEN_NAME) or from_file.get("PVE_API_TOKEN") or None)
+    if not args.fingerprint:
+        args.fingerprint = environ.get("PVE_FINGERPRINT") or from_file.get("PVE_FINGERPRINT") or None
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Main CLI entry point."""
     args = parse_args(argv)
+    resolve_credentials(args, dict(os.environ))
 
     client = PveClient(
         base_url=args.url,
