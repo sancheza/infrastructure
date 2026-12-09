@@ -73,3 +73,40 @@ def test_cli_main_dry_run_reboot():
         }
         exit_code = main(["--token", "fake!token=sec", "--dry-run", "reboot", "105"])
         assert exit_code == 0
+
+
+def test_token_comes_from_the_ai_credentials_file_without_printing_it(tmp_path, capsys):
+    """With no --token and no environment, the AI token is read from the env file, never printed."""
+    from scripts.pve_ops import parse_args, resolve_credentials
+    env = tmp_path / "ai.env"
+    env.write_text("# AI credentials\nPVE_AI_OPS_TOKEN=ai-ops@pve!ops=SECRETVALUE\nPVE_FINGERPRINT=AA:BB\nOTHER=x\n")
+    args = parse_args(["--env-file", str(env), "status", "121"])
+    resolve_credentials(args, {})
+    assert args.token == "ai-ops@pve!ops=SECRETVALUE" and args.fingerprint == "AA:BB"
+    assert "SECRETVALUE" not in capsys.readouterr().out
+
+
+def test_token_precedence_is_flag_then_environment_then_file(tmp_path):
+    from scripts.pve_ops import parse_args, resolve_credentials
+    env = tmp_path / "ai.env"
+    env.write_text("PVE_AI_OPS_TOKEN=from-file\n")
+    by_flag = parse_args(["--token", "from-flag", "--env-file", str(env), "status", "1"])
+    resolve_credentials(by_flag, {"PVE_API_TOKEN": "from-env"})
+    assert by_flag.token == "from-flag"
+    by_env = parse_args(["--env-file", str(env), "status", "1"])
+    resolve_credentials(by_env, {"PVE_API_TOKEN": "from-env", "PVE_AI_OPS_TOKEN": "ai-env"})
+    assert by_env.token == "from-env"
+    by_ai_env = parse_args(["--env-file", str(env), "status", "1"])
+    resolve_credentials(by_ai_env, {"PVE_AI_OPS_TOKEN": "ai-env"})
+    assert by_ai_env.token == "ai-env"
+    missing = parse_args(["--env-file", str(tmp_path / "none.env"), "status", "1"])
+    resolve_credentials(missing, {})
+    assert not missing.token
+
+
+def test_env_file_reader_ignores_comments_and_export_prefix(tmp_path):
+    from core.env_file import read_env_file
+    path = tmp_path / "x.env"
+    path.write_text("# c\n\nexport A='1'\nB=\"2\"\nnoequals\n")
+    assert read_env_file(path) == {"A": "1", "B": "2"}
+    assert read_env_file(tmp_path / "missing") == {}
