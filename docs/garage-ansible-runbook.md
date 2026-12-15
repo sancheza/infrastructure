@@ -71,6 +71,7 @@ Set per host in `ansible/inventory/host_vars/<host>.yml`. Defaults are in `ansib
 | `garage_buckets` | List of bucket names | `[]` |
 | `garage_keys` | List of `{name, buckets: [{bucket, read, write, owner}]}` | `[]` |
 | `garage_s3_bind` | S3 listen address | `0.0.0.0:3900` |
+| `garage_admin_bind` | Admin API listen address | `[::]:3903` |
 
 > [!NOTE]
 > Remember to set `garage_capacity` to the usable size of the new drive. It has no default.
@@ -105,7 +106,7 @@ The TUI (`garage-tui-spec.md`) is not installed by this role yet.
 |---|---|
 | Top level | `metadata_dir`, `data_dir`, `db_engine = "sqlite"`, `replication_factor = 1`, `consistency_mode = "consistent"`, `block_size = "1M"`, `rpc_bind_addr = "127.0.0.1:3901"`, `rpc_public_addr = "127.0.0.1:3901"`, `rpc_secret` |
 | `[s3_api]` | `api_bind_addr`, `s3_region`, `root_domain` |
-| `[admin]` | `api_bind_addr = "127.0.0.1:3903"`, `admin_token`, `metrics_token` |
+| `[admin]` | `api_bind_addr = "[::]:3903"`, `admin_token`, `metrics_token` |
 
 Layout commands used by task 11 (syntax from `garage layout assign --help` and `garage layout apply --help` on v2.6.0; the version number is the current layout version plus one):
 
