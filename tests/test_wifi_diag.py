@@ -121,8 +121,11 @@ def test_overlap_severity_follows_proximity():
     far = wifi_findings.channel_findings([_ap("a", 149, 80), _ap("b", 153, 40)])
     close = wifi_findings.channel_findings(
         [_ap("a", 149, 80, near), _ap("b", 153, 40)])
-    assert far[0]["severity"] == "Warning"
-    assert close[0]["severity"] == "Critical"
+    weak = wifi_findings.channel_findings(
+        [_ap("a", 149, 80, [{"bssid": "b", "signal_percent": 30}]),
+         _ap("b", 153, 40)])
+    assert [r[0]["severity"] for r in (far, weak, close)] == [
+        "Info", "Warning", "Critical"]
     plan = wifi_findings.suggestions([_ap("a", 149, 80), _ap("b", 149, 80)])
     assert {p["suggested"] for p in plan} == {"149 @ 80", "36 @ 80"}
 

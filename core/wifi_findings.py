@@ -81,9 +81,9 @@ def channel_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
         label = f"{r['ap']} {r['band']} GHz"
         if r.get("auto"):
             found.append(finding(
-                WARNING, f"{label}: channel is set to Auto",
+                INFO, f"{label}: channel is set to Auto",
                 f"Currently channel {r['channel']}; it can move on its own.",
-                "Set a fixed channel."))
+                "Set a fixed channel if you want it to stay put."))
         if r["band"] == "2.4":
             if r["channel"] not in wifi_channels.NON_OVERLAPPING_2G:
                 found.append(finding(
@@ -105,11 +105,13 @@ def channel_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
         if not kind:
             continue
         heard = _heard(a, b)
-        near = heard is not None and heard >= STRONG_NEIGHBOR_PERCENT
+        # Without knowing that the radios hear each other, this is only a note.
+        severity = (INFO if heard is None else
+                    CRITICAL if heard >= STRONG_NEIGHBOR_PERCENT else WARNING)
         proximity = (f"They hear each other at {heard}%." if heard is not None
                      else "How well they hear each other is not known.")
         found.append(finding(
-            CRITICAL if near else WARNING,
+            severity,
             f"{a['band']} GHz {kind} overlap: {a['ap']} and {b['ap']}",
             f"{a['ap']} ch {a['channel']} @ {a['width']} MHz, {b['ap']} ch "
             f"{b['channel']} @ {b['width']} MHz. {proximity}",

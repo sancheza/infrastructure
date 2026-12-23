@@ -174,9 +174,9 @@ Then open the Findings tab and highlight a row to read its fix.
    * - Channel busy
      - 50%
      - 70%
-   * - Overlapping radios
-     - Any overlap
-     - They hear each other at 60% or more
+   * - Overlapping radios that hear each other
+     - Below 60%
+     - 60% or more
    * - Signal -65 dBm or better, on a radio that is failing packets
      - Yes
      -
@@ -186,6 +186,9 @@ Then open the Findings tab and highlight a row to read its fix.
    * - Receiving at 12 Mbps or less while sending at 100 Mbps or more
      - Idle link
      - During a spot test
+
+A channel set to Auto, and an overlap between radios not known to hear each
+other, are listed as information.
 
 Step 5. Compare before and after a change
 -----------------------------------------
