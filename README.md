@@ -35,11 +35,19 @@ What it does: a two-stage device inventory for a local subnet. Stage 1 sends a r
 
 Why it's useful: answers "what's actually on my network right now" in one pass — handy for auditing unknown devices, spotting rogue hosts, confirming IoT gear you expect is present, or building a baseline inventory you can diff against later.
 
-- **Usage:** `sudo python3 network_scanner.py [cidr] [--export] [-v]`
+- **Setup (once per machine):** `brew install uv` (or see [uv installation](https://docs.astral.sh/uv/getting-started/installation/)). The first run downloads the packages.
+- **Usage:** `./network_scanner.py [cidr] [--export] [-v]`
+- **Watch for devices coming online:** `./network_scanner.py [cidr] --watch [--interval 15] [--dry-run]`
+  - Prints time, `NEW` or `seen before`, IP, MAC and name, and plays a short chiptune. Ctrl-C stops it.
+  - Starts with a 60-second preliminary scan (`--baseline`). Power on your device after it says to.
+  - The preliminary scan is saved to `cache/baseline.json` and reused. For a fresh one: `rm cache/baseline.json`.
+  - Your own IP address is not scanned.
+  - Devices seen during the preliminary scan are not reported. Each other device is reported once per run.
+  - Seen devices are kept in `data/seen_devices.json` (change with `--state-file`). Copy the file to back it up.
   - `cidr` — subnet to scan, e.g. `192.168.1.0/24` (default: `192.168.0.0/24`)
   - `--export` — also write results to `network_inventory.csv` in the current directory
-  - Requires `sudo` (Nmap OS detection needs raw-socket access) and Nmap installed and on `PATH`; only works on the local broadcast domain (ARP doesn't route).
-  - Example: `sudo python3 network_scanner.py 192.168.1.0/24 --export`
+  - Asks for the `sudo` password (scanning needs raw-socket access). Needs Nmap installed and on `PATH`; only works on the local broadcast domain (ARP doesn't route).
+  - Example: `./network_scanner.py 192.168.1.0/24 --export`
 
 #### Proxmox LXC Network Auditor
 **File:** `proxmox_net_check.sh`

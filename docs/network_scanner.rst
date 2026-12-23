@@ -23,7 +23,11 @@ Usage
 
 .. code-block:: bash
 
-    sudo python3 network_scanner.py [cidr] [--export] [-v]
+    # once per machine; the first run downloads the packages
+    brew install uv
+
+    ./network_scanner.py [cidr] [--export] [-v]
+    ./network_scanner.py [cidr] --watch [--interval 15] [--dry-run]
 
 .. list-table::
    :header-rows: 1
@@ -38,8 +42,26 @@ Usage
      - off
      - Also write results to ``network_inventory.csv`` in the current
        directory.
+   * - ``--watch``
+     - off
+     - Rescan until Ctrl-C. Print and play a chiptune for each device that comes online,
+       marked ``NEW`` or ``seen before``. Each device is reported once per run.
+   * - ``--baseline``
+     - ``60``
+     - Seconds of preliminary scanning. Devices seen then are not reported.
+       Power on your device after the scan ends. The result is saved to
+       ``cache/baseline.json`` and reused; delete the file for a fresh scan.
+   * - ``--interval``
+     - ``15``
+     - Seconds between scans.
+   * - ``--state-file``
+     - ``data/seen_devices.json``
+     - Devices seen by ``--watch``. Copy the file to back it up.
+   * - ``--dry-run``
+     - off
+     - Do not write the state file.
 
-Requires ``sudo`` (Nmap OS detection needs raw-socket access) and Nmap
+Asks for the ``sudo`` password (scanning needs raw-socket access). Needs Nmap
 installed and on ``PATH``. Only works on the local broadcast domain --
 ARP doesn't route.
 
@@ -47,7 +69,7 @@ Example:
 
 .. code-block:: bash
 
-    sudo python3 network_scanner.py 192.168.1.0/24 --export
+    ./network_scanner.py 192.168.1.0/24 --export
 
 Module Reference
 -----------------
