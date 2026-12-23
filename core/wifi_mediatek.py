@@ -20,6 +20,7 @@ _SAMPLE_COMMAND = (
     "dmesg | tail -n 300"
 )
 _FULL_COMMAND = (
+    "echo @@UPTIME; cat /proc/uptime; "
     "echo @@MODEL; nvram get productid; "
     "echo @@NVRAM; for w in wl0 wl1; do for k in channel 1_bss_enabled "
     "2_bss_enabled 3_bss_enabled; do case $k in channel) n=${w}_$k;; "
@@ -211,7 +212,9 @@ def parse_full(output: str) -> Dict[str, Any]:
             "neighbors": parse_survey(parts.get(f"SURVEY {name}", "")),
         })
     model = parts.get("MODEL", "").strip()
+    uptime = parts.get("UPTIME", "").split()
     return {"model": model, "radios": radios,
+            "uptime_s": float(uptime[0]) if uptime else None,
             "interfaces": list(interfaces.values()),
             "stations": parse_stations(parts.get("STATIONS", ""))}
 

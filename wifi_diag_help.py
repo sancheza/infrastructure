@@ -86,11 +86,14 @@ RESULTS = """
 ## "Packets failing now"
 
 A router sends your data in small pieces called **packets**. Some do not arrive.
-The tool counts for 60 seconds.
+The tool counts for 60 seconds. A high number alone does not mean you lose
+anything, so the tool then pings every device on that router.
 
 | You see | It means |
 |---|---|
-| **failing now** | 10% or more failed. 25% or more is Critical |
+| **losing data to ... device(s)** | A real problem. The devices are named |
+| **failed sends, but no data lost** | The number is high, but devices are fine |
+| **failing now** | 10% or more failed and no device could be checked |
 | **fine now** | It was bad on average, but is fine at the moment |
 | **not enough traffic** | Under 100 packets were sent, too few to judge |
 

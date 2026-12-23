@@ -13,6 +13,7 @@ from textual.widgets import DataTable, Select
 import wifi_diag_app
 import wifi_diag_help
 from core import wifi_channel_store, wifi_channels, wifi_client
+from core import wifi_devices
 from core import wifi_collect, wifi_findings
 from core import wifi_mediatek, wifi_netgear, wifi_recommend
 from core import wifi_reservations, wifi_spot
@@ -151,6 +152,24 @@ def test_only_current_failures_warn(ok, failed, average_bad, severity, words):
     found = wifi_findings.radio_findings([{"name": "a", "radios": [radio]}])
     assert [f["severity"] for f in found] == ([severity] if severity else [])
     assert not severity or words in found[0]["title"]
+
+
+@pytest.mark.parametrize("loss,severity,words", [
+    (10.0, "Critical", "losing data to 1"),
+    (0.0, "Info", "but no data lost"),
+    (None, "Critical", "failing now")])
+def test_failing_radio_is_judged_by_its_devices(loss, severity, words):
+    ap = {"name": "a", "uptime_s": 7200.0, "stations": [
+        {"mac": STATION, "band": "2.4"}], "radios": [{
+            "band": "2.4", "tx_error_percent": 40.0,
+            "tx_now": {"percent": 40.0, "failed": 40, "sent": 100,
+                       "seconds": 60}}]}
+    reply = {"received": 0 if loss is None else 45, "loss_percent": loss}
+    wifi_devices.check([ap], {STATION: "192.0.2.9"}, {}, 10,
+                       ping=lambda *args: reply)
+    found = wifi_findings.radio_findings([ap])[0]
+    assert found["severity"] == severity and words in found["title"]
+    assert "2.0 hours ago" in wifi_findings.restart_findings([ap])[0]["title"]
 
 
 def test_restarted_counters_are_not_measured():

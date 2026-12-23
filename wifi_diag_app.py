@@ -41,6 +41,8 @@ GLOSSARY = {
     "Failed now": "Share of sent packets that failed in the last measurement. 10% or more is a warning. 'low traffic' means under 100 packets, too few to judge.",
     "Average": "Radios tab: failed share since the access point started, which is history. Spot test tab: average round trip in milliseconds.",
     "Device": "MAC address of a connected device.",
+    "Name": "Name from your reservations. Filled in for radios that needed checking.",
+    "Pings lost": "Share of 50 pings the device did not answer. 'no reply' means it answered none, often because it ignores ping. '-' means it was not checked.",
     "Signal": "Signal the access point hears from the device, in dBm. Closer to 0 is stronger; -65 or better is strong.",
     "To device": "Rate the access point last used to send to the device, Mbps. This is the device's receive rate.",
     "From device": "Rate the device last used to send to the access point, Mbps.",
@@ -60,8 +62,8 @@ TABLES = {
                  "Power", "Suggested"],
     "radios": ["Access point", "Band", "Network", "Stations", "Failed now",
                "Average"],
-    "stations": ["Access point", "Band", "Device", "Signal", "To device",
-                 "From device"],
+    "stations": ["Access point", "Band", "Device", "Name", "Signal",
+                 "To device", "From device", "Pings lost"],
     "client": ["Item", "Value"],
     "spot": ["Target", "Address", "Sent", "Lost", "Average", "95th", "Worst"],
 }
@@ -117,14 +119,23 @@ def table_rows(report: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
             rows["radios"].append([
                 ap["name"], band, r.get("ssid", "-"), len(mine), current,
                 Text(dash(wifi_findings.average_percent(r), "%"), style="dim")])
+        checked = {d["mac"]: d for r in ap["radios"]
+                   for d in r.get("devices") or []}
         for s in ap["stations"]:
+            device = checked.get(s["mac"])
+            lost = Text("-", style="dim")
+            if device:
+                value = device["loss_percent"]
+                lost = (Text("no reply", style="dim") if value is None else
+                        Text(f"{value}%", style="red" if value >= 4 else "green"))
             signal = s["rssi_dbm"]
             style = ("green" if (signal or -99) >= -60 else
                      "#ffaf00" if (signal or -99) >= -74 else "red")
             rows["stations"].append([
                 ap["name"], dash(s["band"]), s["mac"],
+                (device or {}).get("name") or "-",
                 Text(dash(signal, " dBm"), style=style), s["ap_tx_mbps"],
-                s["ap_rx_mbps"]])
+                s["ap_rx_mbps"], lost])
     client = report["client"]
     for label, key, unit in (
             ("Interface", "interface", ""), ("MAC address", "mac", ""),

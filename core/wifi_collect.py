@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Set
 
 from core import wifi_channel_store
 from core import wifi_client
+from core import wifi_devices
 from core import wifi_findings
 from core import wifi_mediatek
 from core import wifi_netgear
@@ -24,10 +25,11 @@ SCHEMA_VERSION = 1
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WATCH_SECONDS = 60
 AUDIT_STEPS = ["Find access points", "Read access points",
-               "Read this computer", "Measure failed packets", "Analyze"]
+               "Read this computer", "Measure failed packets", "Check devices",
+               "Analyze"]
 SPOT_STEPS = ["Find access points", "Read access points",
               "Read this computer", "Ping all targets", "Read again",
-              "Analyze"]
+              "Check devices", "Analyze"]
 Progress = Callable[[str], None]
 
 
@@ -236,6 +238,26 @@ def own_networks(config: Dict[str, Any],
     return names
 
 
+def check_devices(config: Dict[str, Any], aps: List[Dict[str, Any]],
+                  client: Dict[str, Any]) -> None:
+    """Pings the devices on radios that report many failed sends."""
+    failing = [r for ap in aps for r in ap["radios"]
+               if (r.get("tx_error_percent") or 0) >= wifi_findings.PER_WARN]
+    if not failing:
+        return
+    router = client.get("router") or ""
+    if router:
+        # One ping each fills this computer's address table.
+        base = router.rsplit(".", 1)[0]
+        wifi_spot.run_targets(
+            [{"name": str(i), "host": f"{base}.{i}", "kind": "ap"}
+             for i in range(2, 255)], 1, 0.5)
+    addresses = {mac: ip for ip, mac in wifi_client.arp_table().items()}
+    reservations, _ = wifi_ap_survey.load_network_inventory(
+        str(ROOT / config.get("reservations", "dhcp_reservations.csv")))
+    wifi_devices.check(aps, addresses, reservations, wifi_findings.PER_WARN)
+
+
 def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
                  client: Dict[str, Any], arp: Dict[str, str],
                  spot: Optional[Dict[str, Any]] = None,
@@ -258,6 +280,7 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
     findings += wifi_findings.channel_findings(aps)
     findings += wifi_findings.duplicate_findings(aps)
     findings += wifi_findings.radio_findings(aps)
+    findings += wifi_findings.restart_findings(aps)
     findings += wifi_findings.client_findings(client, aps, lossy, bool(spot))
     if addresses is None:
         addresses = address_check(config, aps, client, arp)
@@ -347,5 +370,7 @@ def run(config: Dict[str, Any], routers: Optional[str] = None,
         }
         if roamed:
             result["detail"] += " The computer changed channel or access point."
+    step("Check devices")
+    check_devices(config, aps, client)
     step("Analyze")
     return build_report(config, aps, client, wifi_client.arp_table(), result)

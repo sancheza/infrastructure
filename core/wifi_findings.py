@@ -11,6 +11,8 @@ ORDER = {CRITICAL: 0, WARNING: 1, INFO: 2}
 CCA_WARN, CCA_CRITICAL = 50, 70
 PER_WARN, PER_CRITICAL = 10, 25
 MIN_PACKETS = 100
+LOSING_PERCENT = 4  # two of the 50 pings sent to each device
+RECENT_RESTART_S = 86400
 STRONG_RSSI = -65
 STRONG_NEIGHBOR_PERCENT = 60
 COLLAPSED_RX_MBPS, FAST_TX_MBPS = 12, 100
@@ -169,7 +171,9 @@ def radio_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
                    f" Average since the access point started: {average}%.")
         percent = now["percent"] if now else None
         severity = level(percent or 0, PER_WARN, PER_CRITICAL)
-        if severity:
+        if severity and r.get("devices") is not None:
+            found.append(device_finding(label, severity, r, history))
+        elif severity:
             found.append(finding(
                 severity, f"{label}: {percent}% of packets failing now",
                 f"{now['failed']} of {now['sent']} failed in "
@@ -193,6 +197,45 @@ def radio_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     return found
 
 
+def device_finding(label: str, severity: str, radio: Dict[str, Any],
+                   history: str) -> Dict[str, str]:
+    """Judges a failing radio by whether its devices lose data."""
+    percent, devices = radio["tx_now"]["percent"], radio["devices"]
+    checked = [d for d in devices if d["loss_percent"] is not None]
+    losing = [d for d in checked if d["loss_percent"] >= LOSING_PERCENT]
+    silent = [d["name"] or d["mac"] for d in devices
+              if d["loss_percent"] is None]
+    unchecked = (f" Not checked, no reply to ping: {', '.join(silent)}."
+                 if silent else "")
+    count = f"The access point counts {percent}% of its sends as failed."
+    if losing:
+        names = ", ".join(f"{d['name'] or d['mac']} ({d['loss_percent']}% lost)"
+                          for d in losing)
+        return finding(
+            severity, f"{label}: losing data to {len(losing)} device(s)",
+            f"{names}. {count}{unchecked}",
+            "Check those devices: restart them or move them closer.")
+    if checked:
+        return finding(
+            INFO, f"{label}: {percent}% failed sends, but no data lost",
+            f"All {len(checked)} device(s) that answer ping lost under "
+            f"{LOSING_PERCENT}%.{unchecked}{history}",
+            "Nothing to do unless something on this network stalls.")
+    return finding(
+        severity, f"{label}: {percent}% of packets failing now",
+        f"No device on it could be checked.{unchecked}{history}",
+        "Look for interference or an overlapping network.")
+
+
+def restart_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Notes access points that restarted within the last day."""
+    return [finding(
+        INFO, f"{ap['name']} restarted {ap['uptime_s'] / 3600:.1f} hours ago",
+        "Its averages only cover the time since then. If you did not restart "
+        "it, check its power.") for ap in aps
+            if ap.get("uptime_s") and ap["uptime_s"] < RECENT_RESTART_S]
+
+
 def client_findings(client: Dict[str, Any], aps: List[Dict[str, Any]],
                     lossy: bool = False,
                     under_load: bool = False) -> List[Dict[str, str]]:
@@ -212,6 +255,10 @@ def client_findings(client: Dict[str, Any], aps: List[Dict[str, Any]],
             "Other transmissions are using the air time.", "Change channel."))
     mine = client.get("ap_radio")
     failing = (mine or {}).get("tx_error_percent") or 0
+    devices = (mine or {}).get("devices")
+    if devices and not any((d["loss_percent"] or 0) >= LOSING_PERCENT
+                           for d in devices):
+        failing = 0  # the radio's devices are not losing anything
     if lossy:
         busy.append("packet loss")
     if rssi is not None and rssi >= STRONG_RSSI and busy:
