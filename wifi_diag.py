@@ -19,7 +19,7 @@ import pathlib
 import sys
 from typing import List, Optional
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -75,8 +75,9 @@ def print_report(report: dict) -> None:
     rows = wifi_diag_app.table_rows(report)
     for plan in report["suggestions"]:
         if plan["change"]:
-            console.print(f"Suggestion: {plan['ap']} {plan['band']} GHz to "
-                          f"{plan['suggested']}. {plan['reason']}", markup=False)
+            console.print(f"Suggestion: try {plan['ap']} {plan['band']} GHz on "
+                          f"channel {plan['suggested'].split()[0]}. "
+                          f"{plan['reason']}", markup=False)
     for name, title in (("channels", "Channel plan"), ("spot", "Spot test")):
         if rows[name]:
             table = Table(*wifi_diag_app.TABLES[name], title=title)

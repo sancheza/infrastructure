@@ -211,7 +211,7 @@ def test_overlap_advice_matches_the_channel_plan():
     assert "hear each other at 100%" in found["detail"]
     plan[0].update(change=True, suggested="1 @ 20")
     found = wifi_findings.channel_findings(aps, plan)[0]
-    assert found["severity"] == "Critical" and "1 @ 20" in found["action"]
+    assert found["severity"] == "Critical" and "channel 1;" in found["action"]
 
 
 def test_moves_during_a_radio_restart_are_ignored():

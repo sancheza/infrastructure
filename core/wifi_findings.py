@@ -106,8 +106,9 @@ def verdict(a: Dict[str, Any], b: Dict[str, Any],
                and p["current"] == f"{r['channel']} @ {r['width']}"]
     for p in entries:
         if p["change"]:
-            return True, (f"Try {p['ap']} on {p['suggested']}; see the Channel "
-                          "plan tab.")
+            return True, (f"Try {p['ap']} on channel "
+                          f"{p['suggested'].split()[0]}; see the Channel plan "
+                          "tab.")
     reasons = "; ".join(f"{p['ap']}: {p['why']}" for p in entries)
     return False, f"Leave it as it is. {reasons}." if reasons else (
         "Leave it unless you see problems.")

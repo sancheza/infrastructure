@@ -52,15 +52,15 @@ the same lanes get in each other's way, including your neighbors'.
 1. Press **n**, then **y**. Your ASUS routers listen for nearby networks.
    *Devices on them may pause for a few seconds.*
 2. Open the **Channel plan** tab.
-3. Look at the **Suggested** column, and move to a line to read **why**.
+3. Look at the **What to do** column, and move to a line to read **why**.
 
-## What "Suggested" shows
+## What "What to do" shows
 
 | You see | It means |
 |---|---|
-| `11 @ 20` | Try channel 11. 20 is the width, which stays as it is |
-| `=` | Stay where you are |
-| `-` | No suggestion: nothing is known about what that router hears |
+| **Keep 11** | Leave it on channel 11 |
+| **Try channel 1** | Move to channel 1. Leave the width as it is |
+| **Can't tell** | Nothing is known about what that router hears |
 
 ## Try one
 

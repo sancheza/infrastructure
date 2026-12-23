@@ -35,7 +35,7 @@ GLOSSARY = {
     "Mode": "Fixed: the channel stays put. Auto: the access point may move it.",
     "Uses": "Channels covered at this width.",
     "Power": "Transmit power setting, percent of the maximum.",
-    "Suggested": "A channel to try, only when several devices on the radio lose data and another channel is less crowded. '=' means keep it, '-' means no suggestion. Highlight the row to see why.",
+    "What to do": "Keep: leave the channel. Try channel N: several devices lose data and N is less crowded. Can't tell: nothing is known about this radio's surroundings. Highlight the row to see why.",
     "Network": "Network name (SSID) the radio broadcasts.",
     "Stations": "Devices connected to this radio right now.",
     "Failed now": "Share of sent packets that failed in the last measurement. 10% or more is a warning. 'low traffic' means under 100 packets, too few to judge.",
@@ -59,7 +59,7 @@ GLOSSARY = {
 TABLES = {
     "findings": ["Severity", "Finding"],
     "channels": ["Access point", "Band", "Channel", "Width", "Mode", "Uses",
-                 "Power", "Suggested"],
+                 "Power", "What to do"],
     "radios": ["Access point", "Band", "Network", "Stations", "Failed now",
                "Average"],
     "stations": ["Access point", "Band", "Device", "Name", "Signal",
@@ -98,10 +98,12 @@ def table_rows(report: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
                 uses = f"{low:.0f}-{high:.0f} MHz"
             plan = suggested.get(
                 (ap["name"], r["band"], f"{r['channel']} @ {width or '?'}"))
-            keep = plan and plan["suggested"] != "-"
-            move = Text("=" if keep else "-", style="green" if keep else "dim")
+            move = Text("Can't tell", style="dim")
             if plan and plan["change"]:
-                move = Text(plan["suggested"], style="bold #ffaf00")
+                move = Text(f"Try channel {plan['suggested'].split()[0]}",
+                            style="bold #ffaf00")
+            elif plan and plan["suggested"] != "-":
+                move = Text(f"Keep {r['channel']}", style="green")
             rows["channels"].append([
                 ap["name"], band, r["channel"], dash(width),
                 "Auto" if r.get("auto") else "Fixed", uses,
