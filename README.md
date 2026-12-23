@@ -11,6 +11,7 @@ A collection of scripts and tools designed for network administration, performan
 | Performance & Connectivity    | **[check_latency.py](#high-precision-latency-tester)**     | Linux/macOS         | Python     | Detailed latency and packet loss analysis tool.                  |
 | Performance & Connectivity    | **[check_latency_win.ps1](#windows-latency-tester)**       | Windows             | PowerShell | Windows-native latency monitor with reports.                     |
 | Performance & Connectivity    | **[check_wifi.sh](#wi-fi-signal-monitor)**                 | macOS/Linux/Windows | Bash       | Live RSSI dashboard with running signal-quality stats.           |
+| Performance & Connectivity    | **[wifi_diag.py](#wi-fi-diagnostics)**                     | macOS/Linux         | Python     | Finds why Wi-Fi drops or stalls despite a strong signal.         |
 | Performance & Connectivity    | **[monitor_smb.sh](#macos-smb--wi-fi-monitor)**            | macOS               | Bash       | Side-by-side monitoring of SMB and Wi-Fi quality.                |
 | Infrastructure Configuration  | **[pihole_importer.py](#pi-hole-v6-reservation-importer)** | Pi-hole             | Python     | Bulk importer for static DHCP/DNS into Pi-hole v6.               |
 | Infrastructure Configuration  | **[macaddr_reservation_service.py](#macaddr-reservation-service)** | Pi-hole     | Python     | Authenticated HTTP service that adds host reservations.          |
@@ -98,6 +99,31 @@ What it does: a live, in-place (non-scrolling) terminal dashboard of Wi-Fi RSSI.
 Why it's useful: the running stats make it easy to tell a one-off dip from a chronically weak spot — point it at a laptop while walking around a house or office to find dead zones, decide where to place an access point/mesh node, or verify a channel change or antenna adjustment actually helped (falling std-dev = more stable link).
 
 - **Usage:** `sudo ./check_wifi.sh` (macOS, requires root) or `./check_wifi.sh` (Linux/Windows, no sudo needed) — Ctrl+C to stop.
+
+#### Wi-Fi Diagnostics
+**File:** `wifi_diag.py`
+
+Read-only dashboard that checks channel overlap, duplicate broadcasts, failed packets, this computer's link and IP settings, and packet loss to several targets at once.
+
+| Task | Command |
+|---|---|
+| Dashboard | `./wifi_diag.py` |
+| Dashboard with a spot test | `./wifi_diag.py --spot-test` |
+| Print findings | `./wifi_diag.py --report` |
+| Save a baseline | `./wifi_diag.py --spot-test --json > wifi_diag_before.json` |
+| Show what would be contacted | `./wifi_diag.py --dry-run` |
+
+| Requirement | Detail |
+|---|---|
+| Python | 3.11 or later, with `pip install -r requirements.txt` |
+| ASUS access points (MediaTek radios) | SSH key login |
+| Other access points | Listed by hand in `wifi_diag.toml` (copy `wifi_diag.example.toml`) |
+| Channel busy on macOS | Run `sudo -v` first, then the tool without `sudo` |
+
+Walkthrough and result meanings: [docs/wifi_diag.rst](docs/wifi_diag.rst).
+
+> [!NOTE]
+> `wifi_diag.toml` and `wifi_diag_*.json` hold network names and addresses. Git ignores both.
 
 #### macOS SMB & Wi-Fi Monitor
 **File:** `monitor_smb.sh`

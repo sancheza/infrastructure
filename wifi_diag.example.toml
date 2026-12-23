@@ -1,0 +1,42 @@
+# Copy to wifi_diag.toml (ignored by git) and fill in your own values.
+# The addresses below are documentation examples.
+
+# Address pinged to test the internet side.
+external = "1.1.1.1"
+# Allow channel suggestions that need radar detection (DFS).
+allow_dfs = false
+# Live MAC reservation service. Needs MACADDR_SERVICE_READ_TOKEN in the
+# environment or in .env.ai beside the script.
+# reservation_service = "http://192.0.2.8:8600"
+# DHCP reservations file with MAC,IP,Name rows, used when there is no service.
+reservations = "dhcp_reservations.csv"
+
+# An ASUS access point with MediaTek radios, read over SSH.
+[[ap]]
+name = "upstairs"
+type = "asus"
+host = "192.0.2.2"
+user = "admin"
+
+# A Verizon router or extender, read with VERIZON_PASSWORD from .env.
+[[ap]]
+name = "main-router"
+type = "verizon"
+host = "192.0.2.1"
+
+# A Netgear router, read with NETGEAR_PASSWORD from .env.
+[[ap]]
+name = "garage-router"
+type = "netgear"
+host = "192.0.2.11"
+
+# Any other access point. Enter its channels in the dashboard (press c), or
+# write them here.
+[[ap]]
+name = "other-router"
+type = "manual"
+host = "192.0.2.3"
+radios = [
+  { band = "2.4", channel = 1, width = 20 },
+  { band = "5", channel = 149, width = 80 },
+]
