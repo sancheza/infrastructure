@@ -11,6 +11,7 @@ import pytest
 from textual.widgets import DataTable, Select
 
 import wifi_diag_app
+import wifi_diag_help
 from core import wifi_channel_store, wifi_channels, wifi_client
 from core import wifi_collect, wifi_findings
 from core import wifi_mediatek, wifi_netgear, wifi_recommend
@@ -382,12 +383,13 @@ def test_every_column_is_explained():
 
 
 def test_help_covers_every_tab_key_and_verdict():
-    text = wifi_diag_app.help_text().plain
+    text = "".join(body for _, body in
+                   wifi_diag_help.pages(wifi_diag_app.GLOSSARY))
     for binding in wifi_diag_app.WifiDiagApp.BINDINGS:
-        assert f"  {binding.key.replace('question_mark', '?')}  " in text
+        assert f"| **{binding.key.replace('question_mark', '?')}** |" in text
     for tab in ("Findings", "Channel plan", "Radios", "This computer",
                 "Spot test"):
-        assert f"  {tab}  " in text
+        assert f"| **{tab}** |" in text
     assert "Loss upstream of the router" in text
 
 

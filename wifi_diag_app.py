@@ -19,6 +19,7 @@ from core import wifi_channel_store
 from core import wifi_client
 from core import wifi_collect
 import wifi_diag_form
+import wifi_diag_help
 
 STYLES = {"Critical": "bold white on red", "Warning": "bold black on #ffaf00",
           "Info": "bold black on cyan"}
@@ -148,75 +149,6 @@ def table_rows(report: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
     return rows
 
 
-GETTING_STARTED = [
-    ("Start here", [
-        ("1", "Read the Findings tab from the top. The worst problem is first."),
-        ("2", "Highlight a row to see the detail and the fix below the list."),
-        ("3", "Go to where the Wi-Fi is bad and press s while it is happening."),
-        ("4", "Change one thing, then press s again and compare."),
-        ("5", "If a finding says channels are not entered, highlight it and "
-              "press c."),
-    ]),
-    ("Tabs", [
-        ("Findings", "What is wrong and what to do."),
-        ("Channel plan", "Channels in use and suggested ones; highlight a row "
-                         "to see why."),
-        ("Radios", "Failed packets now and on average, and every connected device."),
-        ("This computer", "Your signal, speed and IP settings."),
-        ("Spot test", "Which targets lost packets in the last test."),
-    ]),
-    ("Severity", [
-        ("Critical", "Likely causing drops now. Fix first."),
-        ("Warning", "Worth fixing."),
-        ("Info", "Background, such as something the tool could not read."),
-    ]),
-    ("Spot test results", [
-        ("No significant loss", "Run it again when the problem is happening."),
-        ("Loss on the local Wi-Fi hop", "Fix channel overlap or interference."),
-        ("Loss to one device", "Check that device and how it is connected."),
-        ("Loss to some local devices", "Check what those devices share."),
-        ("Loss upstream of the router", "Contact your internet provider."),
-        ("No replies", "Check that this computer is connected."),
-    ]),
-    ("Keys", [
-        ("r", "Read everything again."),
-        ("s", "Run a spot test."),
-        ("n", "Scan for nearby networks, for better channel suggestions."),
-        ("c", "Enter or correct channels for access points the tool cannot "
-              "read."),
-        ("e", "Save the report as a JSON file in the current folder."),
-        ("?", "Open this help. Escape closes it."),
-        ("q", "Quit."),
-    ]),
-]
-
-
-def help_text() -> Text:
-    """Builds the help page: how to use the tool, then what each column means."""
-    text = Text()
-    sections = GETTING_STARTED + [("Columns", list(GLOSSARY.items()))]
-    for heading, entries in sections:
-        text.append(f"{heading}\n", style="bold reverse cyan")
-        for term, meaning in entries:
-            text.append(f"  {term}", style="bold #ffaf00")
-            text.append(f"  {meaning}\n")
-        text.append("\n")
-    return text
-
-
-class HelpScreen(ModalScreen):
-    """How to use the tool."""
-
-    BINDINGS = [Binding("escape,question_mark,q", "dismiss", "Close")]
-
-    def compose(self) -> ComposeResult:
-        with VerticalScroll(id="help"):
-            yield Static(help_text())
-
-    def on_mount(self) -> None:
-        self.query_one("#help").focus()
-
-
 class ScanConfirm(ModalScreen):
     """Asks before a scan, because it interrupts devices briefly."""
 
@@ -244,8 +176,6 @@ class WifiDiagApp(App):
     #why { height: 6; border-top: solid $accent; padding: 0 1; }
     ScanConfirm { align: center middle; }
     #confirm { width: 64; max-width: 95%; border: round $warning; background: $surface; padding: 1 2; }
-    HelpScreen { align: center middle; }
-    #help { width: 90%; height: 90%; border: round $accent; background: $surface; padding: 1 2; }
     """
     BINDINGS = [
         Binding("r", "audit", "Refresh"),
@@ -315,7 +245,7 @@ class WifiDiagApp(App):
             self.begin(False, scan=True)
 
     def action_help(self) -> None:
-        self.push_screen(HelpScreen())
+        self.push_screen(wifi_diag_help.HelpScreen(GLOSSARY))
 
     def manual_aps(self) -> List[Dict[str, Any]]:
         """Access points whose channels have to be typed in."""
