@@ -25,6 +25,8 @@ Performance & Connectivity
 
    check_latency
    check_wifi
+   wifi_diag
+   wifi_diag_design
    monitor_smb
 
 Infrastructure Configuration

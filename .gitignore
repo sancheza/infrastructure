@@ -109,3 +109,7 @@ private-*
 priv-*
 
 .env.ai
+
+# Local settings for wifi_diag.py (network names and addresses)
+wifi_diag.toml
+wifi_diag_*.json
