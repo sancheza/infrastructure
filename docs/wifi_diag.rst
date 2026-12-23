@@ -194,7 +194,8 @@ other, are listed as information.
 Channel suggestions
 ~~~~~~~~~~~~~~~~~~~
 
-Open the Channel plan tab and highlight a row to see why. Press ``n`` first to
+A channel is suggested only when at least two devices, and at least half, on a
+radio lose data. Open the Channel plan tab and highlight a row to see why. Press ``n`` first to
 have the ASUS access points scan for nearby networks; their devices may stall
 for a few seconds. The E3200 and Fios router list nearby networks on their
 settings page; lists older than 7 days are ignored. The tool never changes a
@@ -217,9 +218,10 @@ Change the setting on the access point, then:
 
 **You should see** two files. Compare ``spot_test`` and ``findings`` in each.
 Failed packets are measured over the spot test, or over 60 seconds without
-one. When a radio is at 10% or more, each of its devices gets about 1,000
-full-size pings in ten seconds: the finding is a warning if a device loses 2%
-or more, and information if none does. The average since the access point
+one. Every device on the ASUS radios also gets about 300 full-size pings in 15
+seconds: a device losing 2% or more is a warning (10% or more is critical), with
+its signal and speed. A device that moved between access points twice or more in
+the last hour is a warning. The average since the access point
 started is shown as information. A radio that sends under 100 packets has too
 little traffic to judge.
 

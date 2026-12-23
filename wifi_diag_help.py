@@ -59,7 +59,7 @@ the same lanes get in each other's way, including your neighbors'.
 | You see | It means |
 |---|---|
 | `11 @ 20` | Try channel 11. 20 is the width, which stays as it is |
-| `=` | Stay where you are. Nothing else is clearly better |
+| `=` | Stay where you are |
 | `-` | No suggestion: nothing is known about what that router hears |
 
 ## Try one
@@ -67,6 +67,9 @@ the same lanes get in each other's way, including your neighbors'.
 1. Open the router's own settings page in a web browser.
 2. Change **one** router's channel and save.
 3. Press **n** again, and later **s**, to see whether things improved.
+
+A channel is suggested only when **several devices** on a router lose data. If
+just one does, the problem is usually that device.
 
 A suggestion means **less crowding**. It does not promise fewer dropped
 packets. If nothing improves, you can change it back.
@@ -87,12 +90,13 @@ RESULTS = """
 
 A router sends your data in small pieces called **packets**. Some do not arrive.
 The tool counts for 60 seconds. A high number alone does not mean you lose
-anything, so the tool then sends each device on that router 1,000 full-size
-pings, one device at a time. This takes about 10 seconds per device.
+anything, so the tool also pings every device on your ASUS routers, lightly,
+for 15 seconds each.
 
 | You see | It means |
 |---|---|
-| **losing data to ... device(s)** | A real problem. The devices are named |
+| **... is losing data** | A real problem with that device |
+| **... keeps switching access points** | It hops between routers, cutting its connection each time |
 | **failed sends, but no data lost** | The number is high, but devices are fine |
 | **failing now** | 10% or more failed and no device could be checked |
 | **fine now** | It was bad on average, but is fine at the moment |

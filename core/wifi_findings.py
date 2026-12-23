@@ -12,6 +12,10 @@ CCA_WARN, CCA_CRITICAL = 50, 70
 PER_WARN, PER_CRITICAL = 10, 25
 MIN_PACKETS = 100
 LOSING_PERCENT = 2  # wired and 5 GHz devices lose about none
+BADLY_LOSING_PERCENT = 10
+WEAKER_BY_DB = 8
+HOP_WINDOW_S = 3600
+RESTART_DEVICES = 3  # this many at once means the radio itself restarted
 RECENT_RESTART_S = 86400
 STRONG_RSSI = -65
 STRONG_NEIGHBOR_PERCENT = 60
@@ -171,8 +175,16 @@ def radio_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
                    f" Average since the access point started: {average}%.")
         percent = now["percent"] if now else None
         severity = level(percent or 0, PER_WARN, PER_CRITICAL)
-        if severity and r.get("devices") is not None:
-            found.append(device_finding(label, severity, r, history))
+        devices = r.get("devices") or []
+        found += losing_findings(label, devices)
+        checked = [d for d in devices if d["loss_percent"] is not None]
+        if severity and checked:
+            if not any(d["loss_percent"] >= LOSING_PERCENT for d in checked):
+                found.append(finding(
+                    INFO, f"{label}: {percent}% failed sends, but no data lost",
+                    f"All {len(checked)} device(s) that answer ping lost under "
+                    f"{LOSING_PERCENT}%.{history}",
+                    "Nothing to do unless something on this network stalls."))
         elif severity:
             found.append(finding(
                 severity, f"{label}: {percent}% of packets failing now",
@@ -197,34 +209,81 @@ def radio_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     return found
 
 
-def device_finding(label: str, severity: str, radio: Dict[str, Any],
-                   history: str) -> Dict[str, str]:
-    """Judges a failing radio by whether its devices lose data."""
-    percent, devices = radio["tx_now"]["percent"], radio["devices"]
-    checked = [d for d in devices if d["loss_percent"] is not None]
-    losing = [d for d in checked if d["loss_percent"] >= LOSING_PERCENT]
-    silent = [d["name"] or d["mac"] for d in devices
-              if d["loss_percent"] is None]
-    unchecked = (f" Not checked, no reply to ping: {', '.join(silent)}."
-                 if silent else "")
-    count = f"The access point counts {percent}% of its sends as failed."
-    if losing:
-        names = ", ".join(f"{d['name'] or d['mac']} ({d['loss_percent']}% lost)"
-                          for d in losing)
-        return finding(
-            severity, f"{label}: losing data to {len(losing)} device(s)",
-            f"{names}. {count}{unchecked}",
-            "Check those devices: restart them or move them closer.")
-    if checked:
-        return finding(
-            INFO, f"{label}: {percent}% failed sends, but no data lost",
-            f"All {len(checked)} device(s) that answer ping lost under "
-            f"{LOSING_PERCENT}% of 1,000 full-size pings.{unchecked}{history}",
-            "Nothing to do unless something on this network stalls.")
-    return finding(
-        severity, f"{label}: {percent}% of packets failing now",
-        f"No device on it could be checked.{unchecked}{history}",
-        "Look for interference or an overlapping network.")
+def losing_findings(label: str, devices: List[Dict[str, Any]]
+                    ) -> List[Dict[str, str]]:
+    """One finding per device that loses data, with what is known about it."""
+    found = []
+    for d in devices:
+        loss = d["loss_percent"]
+        if loss is None or loss < LOSING_PERCENT:
+            continue
+        others = sorted(o["signal_dbm"] for o in devices
+                        if o is not d and o.get("signal_dbm") is not None)
+        facts, weak = [], False
+        if d.get("signal_dbm") is not None:
+            facts.append(f"signal {d['signal_dbm']} dBm")
+            if others:
+                middle = others[len(others) // 2]
+                weak = d["signal_dbm"] <= middle - WEAKER_BY_DB
+                facts.append(f"others here {middle} dBm")
+        if d.get("speed_mbps") is not None:
+            facts.append(f"last send speed {d['speed_mbps']} Mbps")
+        fine = sum(1 for o in devices if o is not d
+                   and o["loss_percent"] is not None
+                   and o["loss_percent"] < LOSING_PERCENT)
+        where = (f" {fine} other device(s) on this radio are fine, which points "
+                 "to this device or where it sits." if fine else "")
+        action = ("Its signal is weaker than the others: use a network cable or "
+                  "a better Wi-Fi adapter, or bring an access point nearer."
+                  if weak else
+                  "Restart it, and use a network cable if it has a port.")
+        found.append(finding(
+            CRITICAL if loss >= BADLY_LOSING_PERCENT else WARNING,
+            f"{d['name'] or d['mac']} is losing data ({loss}%)",
+            f"On {label}; {', '.join(facts)}.{where}", action))
+    return found
+
+
+def _radio_restarts(aps: List[Dict[str, Any]]) -> List[float]:
+    """Ages at which several devices joined or left one access point at once."""
+    times = []
+    for ap in aps:
+        events = ap.get("events", [])
+        times += [e["age_s"] for e in events if len({
+            o["mac"] for o in events if abs(o["age_s"] - e["age_s"]) <= 10
+        }) >= RESTART_DEVICES]
+    return times
+
+
+def hop_findings(aps: List[Dict[str, Any]],
+                 names: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Finds devices that moved back and forth between access points."""
+    restarts = _radio_restarts(aps)
+    seen: Dict[str, List[Any]] = {}
+    for ap in aps:
+        for event in ap.get("events", []):
+            # A radio restart or channel change pushes every device off.
+            if event["age_s"] <= HOP_WINDOW_S and not any(
+                    abs(event["age_s"] - at) <= 60 for at in restarts):
+                seen.setdefault(event["mac"], []).append(
+                    (-event["age_s"], event["joined"], ap["name"]))
+    found = []
+    for mac, events in sorted(seen.items()):
+        events.sort()
+        # Where it was: joins, plus a leave that happened before any join.
+        places = [p for i, (_, joined, p) in enumerate(events) if joined or not i]
+        moves = sum(a != b for a, b in zip(places, places[1:]))
+        if moves < 2:
+            continue
+        name = names.get(mac, (None, mac))[1]
+        found.append(finding(
+            WARNING, f"{name} keeps switching access points",
+            f"It moved {moves} times in the last hour between "
+            f"{' and '.join(sorted(set(places)))}. Each move cuts its "
+            "connection.",
+            "If it stays in one place, block it in one access point's wireless "
+            "MAC filter so it stays on the other."))
+    return found
 
 
 def restart_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:

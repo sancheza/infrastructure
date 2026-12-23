@@ -154,22 +154,57 @@ def test_only_current_failures_warn(ok, failed, average_bad, severity, words):
     assert not severity or words in found[0]["title"]
 
 
-@pytest.mark.parametrize("loss,severity,words", [
-    (3.0, "Critical", "losing data to 1"),
-    (0.0, "Info", "but no data lost"),
-    (None, "Critical", "failing now")])
-def test_failing_radio_is_judged_by_its_devices(loss, severity, words):
+def _device(mac, loss, signal=-45):
+    return {"mac": mac, "name": None, "loss_percent": loss,
+            "signal_dbm": signal, "speed_mbps": 26}
+
+
+@pytest.mark.parametrize("loss,titles", [
+    (3.0, ["is losing data"]), (0.0, ["but no data lost"]),
+    (None, ["failing now"])])
+def test_failing_radio_is_judged_by_its_devices(loss, titles):
     ap = {"name": "a", "uptime_s": 7200.0, "stations": [
         {"mac": STATION, "band": "2.4"}], "radios": [{
             "band": "2.4", "tx_error_percent": 40.0,
             "tx_now": {"percent": 40.0, "failed": 40, "sent": 100,
                        "seconds": 60}}]}
     reply = {"received": 0 if loss is None else 45, "loss_percent": loss}
-    wifi_devices.check([ap], {STATION: "192.0.2.9"}, {}, 10,
+    wifi_devices.check([ap], {STATION: "192.0.2.9"}, {},
                        ping=lambda host: reply)
-    found = wifi_findings.radio_findings([ap])[0]
-    assert found["severity"] == severity and words in found["title"]
+    found = wifi_findings.radio_findings([ap])
+    assert [t in f["title"] for t, f in zip(titles, found)] == [True]
     assert "2.0 hours ago" in wifi_findings.restart_findings([ap])[0]["title"]
+
+
+def test_losing_device_with_weak_signal_among_fine_ones():
+    devices = [_device("a", 12.0, -62), _device("b", 0.0), _device("c", 0.0)]
+    found = wifi_findings.losing_findings("x 2.4 GHz", devices)
+    assert [f["severity"] for f in found] == ["Critical"]
+    assert "2 other device(s)" in found[0]["detail"]
+    assert "weaker" in found[0]["action"]
+
+
+def test_device_switching_access_points():
+    log = "[ 100.0] New Sta:02:00:00:00:00:01\n[ 900.0] Del Sta:02:00:00:00:00:01"
+    first = wifi_mediatek.parse_events(log, 1000)
+    assert [(e["joined"], e["age_s"]) for e in first] == [(True, 900), (False, 100)]
+
+    def ap(name, *joins):
+        return {"name": name, "events": [
+            {"mac": STATION, "joined": True, "age_s": a} for a in joins]}
+
+    assert wifi_findings.hop_findings([ap("a", 900, 100), ap("b", 500)], {})
+    assert not wifi_findings.hop_findings([ap("a", 900), ap("b", 500)], {})
+
+
+def test_moves_during_a_radio_restart_are_ignored():
+    def event(mac, age):
+        return {"mac": mac, "joined": True, "age_s": age}
+
+    others = [event(f"02:00:00:00:00:0{i}", 900) for i in (2, 3, 4)]
+    aps = [{"name": "a", "events": [event(STATION, 900), *others]},
+           {"name": "b", "events": [event(STATION, 880)]}]
+    assert not wifi_findings.hop_findings(aps, {})
 
 
 def test_load_ping_adds_up_streams(monkeypatch):
@@ -179,7 +214,7 @@ def test_load_ping_adds_up_streams(monkeypatch):
 
     monkeypatch.setattr(wifi_spot, "ping", fake)
     assert wifi_devices.load_ping("192.0.2.9") == {
-        "received": 970, "loss_percent": 3.0}
+        "received": 294, "loss_percent": 2.0}
 
 
 def test_restarted_counters_are_not_measured():
@@ -293,10 +328,11 @@ def test_unreadable_router_uses_typed_channels(monkeypatch):
     assert ap["error"] == "login refused" and ap["radios"][0]["channel"] == 36
 
 
-def _radio(name, channel, neighbors=()):
+def _radio(name, channel, neighbors=(), losses=(5.0, 5.0)):
     return {"name": name, "radios": [{
         "band": "2.4", "channel": channel, "width": 20,
-        "neighbors": list(neighbors)}]}
+        "neighbors": list(neighbors),
+        "devices": [{"loss_percent": x} for x in losses]}]}
 
 
 def _heard_on(channel, percent, ssid="other", **extra):
@@ -309,6 +345,15 @@ def test_recommends_away_from_strong_neighbors():
     plan = wifi_recommend.recommend([_radio("a", 6, heard)], set())[0]
     assert (plan["suggested"], plan["change"]) == ("1 @ 20", True)
     assert "2 strong" in plan["reason"]
+
+
+@pytest.mark.parametrize("losses,suggested", [
+    ((0.0, 0.0), "6 @ 20"), ((5.0, 0.0, 0.0), "6 @ 20"), ((), "-")])
+def test_no_move_unless_several_devices_lose(losses, suggested):
+    heard = [_heard_on(6, 100), _heard_on(4, 60)]
+    plan = wifi_recommend.recommend(
+        [_radio("a", 6, heard, losses)], set())[0]
+    assert (plan["suggested"], plan["change"]) == (suggested, False)
 
 
 def test_keeps_channel_without_a_clear_gain():

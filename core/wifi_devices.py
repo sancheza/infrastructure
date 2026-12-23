@@ -1,8 +1,8 @@
-"""Checks whether the devices on a failing radio are really losing data.
+"""Checks whether each device on the ASUS radios is losing data.
 
-A radio's failed-send count does not say whether anything is lost, so each
-device on such a radio is sent about 1,000 full-size pings in ten seconds. A
-few small pings do not show loss that appears under load.
+A radio's failed-send count does not say whether anything is lost, so every
+device is pinged directly. The load is light (about 0.2 Mbps for 15 seconds):
+a heavy load overruns slow devices and shows loss that normal use does not.
 """
 
 import concurrent.futures
@@ -10,12 +10,13 @@ from typing import Any, Callable, Dict, List, Optional
 
 from core import wifi_spot
 
-STREAMS, PINGS, GAP, SIZE = 10, 100, 0.1, 1400
+STREAMS, PINGS, GAP, SIZE = 2, 150, 0.1, 1400
+AT_ONCE = 4
 Ping = Callable[[str], Dict[str, Any]]
 
 
 def load_ping(host: str) -> Dict[str, Any]:
-    """Sends full-size pings in parallel streams and adds up the results.
+    """Sends about 300 full-size pings and adds up the results.
 
     Returns:
         `{received, loss_percent}`; received is 0 for a host that ignores ping.
@@ -34,31 +35,33 @@ def load_ping(host: str) -> Dict[str, Any]:
 
 
 def check(aps: List[Dict[str, Any]], addresses: Dict[str, str],
-          reservations: Dict[str, Any], threshold: float,
+          reservations: Dict[str, Any], skip: str = "",
           ping: Optional[Ping] = None) -> None:
-    """Adds `devices` to every radio whose current failure share is high.
+    """Adds `devices` to every radio that has a list of connected stations.
 
     Args:
         aps: Access points with `radios` and `stations`.
         addresses: MAC to IP for devices this computer has seen.
         reservations: MAC to `(ip, name)`.
-        threshold: Failed percent that makes a radio worth checking.
+        skip: This computer's own MAC.
         ping: Replaces `load_ping` in tests.
     """
     ping = ping or load_ping
     wanted = []
     for ap in aps:
         for radio in ap.get("radios", []):
-            if (radio.get("tx_error_percent") or 0) < threshold:
+            stations = [s for s in ap.get("stations", [])
+                        if s.get("band") == radio["band"] and s["mac"] != skip]
+            if not stations:
                 continue
             radio["devices"] = []
-            for station in ap.get("stations", []):
-                if station.get("band") != radio["band"]:
-                    continue
+            for station in stations:
                 reserved = reservations.get(station["mac"], (None, None))
                 device = {
                     "mac": station["mac"], "name": reserved[1],
                     "ip": addresses.get(station["mac"]) or reserved[0],
+                    "signal_dbm": station.get("rssi_dbm"),
+                    "speed_mbps": station.get("ap_tx_mbps"),
                     "loss_percent": None,
                 }
                 radio["devices"].append(device)
@@ -71,6 +74,5 @@ def check(aps: List[Dict[str, Any]], addresses: Dict[str, str],
         if result.get("received"):
             device["loss_percent"] = result["loss_percent"]
 
-    # One device at a time, so the test traffic does not compete with itself.
-    for device in wanted:
-        one(device)
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+        list(pool.map(one, wanted))

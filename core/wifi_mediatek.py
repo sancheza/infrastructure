@@ -21,6 +21,7 @@ _SAMPLE_COMMAND = (
 )
 _FULL_COMMAND = (
     "echo @@UPTIME; cat /proc/uptime; "
+    "echo @@EVENTS; dmesg | grep -E '(New|Del) Sta:' | tail -n 80; "
     "echo @@MODEL; nvram get productid; "
     "echo @@NVRAM; for w in wl0 wl1; do for k in channel 1_bss_enabled "
     "2_bss_enabled 3_bss_enabled; do case $k in channel) n=${w}_$k;; "
@@ -154,6 +155,18 @@ def parse_survey(text: str) -> List[Dict[str, Any]]:
     return list(found.values())
 
 
+def parse_events(log: str, uptime_s: float) -> List[Dict[str, Any]]:
+    """Reads device join and leave lines from the kernel log.
+
+    Returns:
+        `{mac, joined, age_s}` per event.
+    """
+    return [{"mac": mac.upper(), "joined": kind == "New",
+             "age_s": max(uptime_s - float(at), 0.0)}
+            for at, kind, mac in re.findall(
+                r"\[\s*([\d.]+)\]\s+(New|Del) Sta:([0-9a-fA-F:]{17})", log)]
+
+
 def _setting(dat: str, key: str, index: int) -> Optional[int]:
     """Returns one value of a `;`-separated driver setting."""
     match = re.search(rf"^{key}=([\d;]+)", dat, re.MULTILINE)
@@ -215,6 +228,8 @@ def parse_full(output: str) -> Dict[str, Any]:
     uptime = parts.get("UPTIME", "").split()
     return {"model": model, "radios": radios,
             "uptime_s": float(uptime[0]) if uptime else None,
+            "events": parse_events(parts.get("EVENTS", ""),
+                                   float(uptime[0]) if uptime else 0.0),
             "interfaces": list(interfaces.values()),
             "stations": parse_stations(parts.get("STATIONS", ""))}
 

@@ -240,10 +240,8 @@ def own_networks(config: Dict[str, Any],
 
 def check_devices(config: Dict[str, Any], aps: List[Dict[str, Any]],
                   client: Dict[str, Any]) -> None:
-    """Pings the devices on radios that report many failed sends."""
-    failing = [r for ap in aps for r in ap["radios"]
-               if (r.get("tx_error_percent") or 0) >= wifi_findings.PER_WARN]
-    if not failing:
+    """Pings every device connected to the ASUS radios."""
+    if not any(ap["stations"] for ap in aps):
         return
     router = client.get("router") or ""
     if router:
@@ -255,7 +253,7 @@ def check_devices(config: Dict[str, Any], aps: List[Dict[str, Any]],
     addresses = {mac: ip for ip, mac in wifi_client.arp_table().items()}
     reservations, _ = wifi_ap_survey.load_network_inventory(
         str(ROOT / config.get("reservations", "dhcp_reservations.csv")))
-    wifi_devices.check(aps, addresses, reservations, wifi_findings.PER_WARN)
+    wifi_devices.check(aps, addresses, reservations, client.get("mac") or "")
 
 
 def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
@@ -281,6 +279,9 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
     findings += wifi_findings.duplicate_findings(aps)
     findings += wifi_findings.radio_findings(aps)
     findings += wifi_findings.restart_findings(aps)
+    names, _ = wifi_ap_survey.load_network_inventory(
+        str(ROOT / config.get("reservations", "dhcp_reservations.csv")))
+    findings += wifi_findings.hop_findings(aps, names)
     findings += wifi_findings.client_findings(client, aps, lossy, bool(spot))
     if addresses is None:
         addresses = address_check(config, aps, client, arp)

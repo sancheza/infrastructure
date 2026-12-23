@@ -16,6 +16,7 @@ UNKNOWN_OWN_WEIGHT = 0.5
 STRONG = 0.6
 MARGIN = 0.3  # how much better a channel must score to be worth changing
 MAX_AGE_DAYS = 7
+LOSING_PERCENT = 2
 _PLAN_5 = {20: (36, 40, 44, 48, 149, 153, 157, 161, 165),
            40: (36, 44, 149, 157), 80: (36, 149), 160: ()}
 _DFS_5 = {20: (52, 56, 60, 64, 100, 104, 108, 112, 116),
@@ -44,6 +45,25 @@ def usable(neighbors: Sequence[Dict[str, Any]], own: Set[str],
     if neighbors and not fresh:
         return [], max(n["seen"] for n in neighbors)
     return [n for n in fresh if n.get("ssid") not in own], None
+
+
+def _no_reason_to_move(radio: Dict[str, Any]) -> Optional[str]:
+    """Says why a less crowded channel should not be tried; None to try it.
+
+    A channel is only worth changing when several devices on the radio lose
+    data. One device losing data points to that device.
+    """
+    checked = [d for d in radio.get("devices") or []
+               if d["loss_percent"] is not None]
+    if not checked:
+        return "its devices cannot be checked"
+    losing = sum(d["loss_percent"] >= LOSING_PERCENT for d in checked)
+    if not losing:
+        return "no device on it is losing data"
+    if losing < 2 or losing * 2 < len(checked):
+        return (f"only {losing} of {len(checked)} devices lose data, which "
+                "points to the device")
+    return None
 
 
 def _overlaps(band: str, mine: Tuple[int, int],
@@ -140,9 +160,19 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
         best = min(scores, key=lambda o: (scores[o][0], o != current))
         if scores[current][0] - scores[best][0] < MARGIN:
             best = current
-        r["planned"] = best
         data = f"{len(r['heard'])} other network(s) heard"
-        if best != current:
+        why_not = _no_reason_to_move(r) if best != current else None
+        suggested = f"{best[0]} @ {best[1]}"
+        if why_not:
+            reason = (f"Channel {best[0]} looks less crowded, but {why_not}, "
+                      "so changing is not advised.")
+            suggested = "-" if "cannot be checked" in why_not else (
+                f"{current[0]} @ {current[1]}")
+            best = current
+        r["planned"] = best
+        if why_not:
+            pass
+        elif best != current:
             reason = (f"Channel {best[0]}: {scores[best][1]}. Channel "
                       f"{current[0]} now: {scores[current][1]}.")
         else:
@@ -151,6 +181,6 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
         result.append({
             "ap": r["ap"], "band": r["band"],
             "current": f"{r['channel']} @ {r['width']}",
-            "suggested": f"{best[0]} @ {best[1]}", "change": best != current,
+            "suggested": suggested, "change": best != current,
             "reason": reason, "data": data})
     return result
