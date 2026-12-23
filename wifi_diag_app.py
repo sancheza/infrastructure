@@ -34,7 +34,7 @@ GLOSSARY = {
     "Mode": "Fixed: the channel stays put. Auto: the access point may move it.",
     "Uses": "Channels covered at this width.",
     "Power": "Transmit power setting, percent of the maximum.",
-    "Suggested": "Channel @ width that overlaps your other radios the least. '=' means keep it.",
+    "Suggested": "Channel @ width with the least overlap from networks the access point hears. '=' means keep it, '-' means no suggestion. Highlight the row to see why.",
     "Network": "Network name (SSID) the radio broadcasts.",
     "Stations": "Devices connected to this radio right now.",
     "Failed now": "Share of sent packets that failed in the last measurement. 10% or more is a warning. 'low traffic' means under 100 packets, too few to judge.",
@@ -95,7 +95,8 @@ def table_rows(report: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
                 uses = f"{low:.0f}-{high:.0f} MHz"
             plan = suggested.get(
                 (ap["name"], r["band"], f"{r['channel']} @ {width or '?'}"))
-            move = Text("=", style="green")
+            keep = plan and plan["suggested"] != "-"
+            move = Text("=" if keep else "-", style="green" if keep else "dim")
             if plan and plan["change"]:
                 move = Text(plan["suggested"], style="bold #ffaf00")
             rows["channels"].append([
@@ -158,7 +159,8 @@ GETTING_STARTED = [
     ]),
     ("Tabs", [
         ("Findings", "What is wrong and what to do."),
-        ("Channel plan", "Which channels your access points use, and better ones."),
+        ("Channel plan", "Channels in use and suggested ones; highlight a row "
+                         "to see why."),
         ("Radios", "Failed packets now and on average, and every connected device."),
         ("This computer", "Your signal, speed and IP settings."),
         ("Spot test", "Which targets lost packets in the last test."),
@@ -179,6 +181,7 @@ GETTING_STARTED = [
     ("Keys", [
         ("r", "Read everything again."),
         ("s", "Run a spot test."),
+        ("n", "Scan for nearby networks, for better channel suggestions."),
         ("c", "Enter or correct channels for access points the tool cannot "
               "read."),
         ("e", "Save the report as a JSON file in the current folder."),
@@ -214,6 +217,22 @@ class HelpScreen(ModalScreen):
         self.query_one("#help").focus()
 
 
+class ScanConfirm(ModalScreen):
+    """Asks before a scan, because it interrupts devices briefly."""
+
+    BINDINGS = [Binding("y", "answer(True)", "Scan"),
+                Binding("n,escape", "answer(False)", "Cancel")]
+
+    def compose(self) -> ComposeResult:
+        yield Static(
+            "Scan for nearby networks?\n\nThe ASUS access points leave their "
+            "channel for a few seconds, so devices on them may stall. No "
+            "setting is changed.\n\ny: scan    n: cancel", id="confirm")
+
+    def action_answer(self, yes: bool) -> None:
+        self.dismiss(yes)
+
+
 class WifiDiagApp(App):
     """The dashboard."""
 
@@ -222,12 +241,16 @@ class WifiDiagApp(App):
     #progress { height: auto; border: round $accent; padding: 0 1; display: none; }
     #summary { height: auto; padding: 0 1; }
     #detail { height: 7; border-top: solid $accent; padding: 0 1; }
+    #why { height: 6; border-top: solid $accent; padding: 0 1; }
+    ScanConfirm { align: center middle; }
+    #confirm { width: 64; max-width: 95%; border: round $warning; background: $surface; padding: 1 2; }
     HelpScreen { align: center middle; }
     #help { width: 90%; height: 90%; border: round $accent; background: $surface; padding: 1 2; }
     """
     BINDINGS = [
         Binding("r", "audit", "Refresh"),
         Binding("s", "spot", "Spot test"),
+        Binding("n", "scan", "Scan neighbors"),
         Binding("c", "channels", "Enter channels"),
         Binding("e", "export", "Save JSON"),
         Binding("question_mark", "help", "Help"),
@@ -267,6 +290,8 @@ class WifiDiagApp(App):
                                         zebra_stripes=True)
                     if tab == "t-findings":
                         yield Static(id="detail")
+                    if tab == "t-channels":
+                        yield Static(id="why")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -280,6 +305,14 @@ class WifiDiagApp(App):
 
     def action_spot(self) -> None:
         self.begin(True)
+
+    def action_scan(self) -> None:
+        if not self.running:
+            self.push_screen(ScanConfirm(), self.scan_confirmed)
+
+    def scan_confirmed(self, yes: Optional[bool]) -> None:
+        if yes:
+            self.begin(False, scan=True)
 
     def action_help(self) -> None:
         self.push_screen(HelpScreen())
@@ -325,11 +358,11 @@ class WifiDiagApp(App):
         self.notify("Channels saved." if radios else "Channels removed.")
 
     def check_action(self, action: str, parameters: tuple) -> Optional[bool]:
-        if action in ("audit", "spot", "channels") and self.running:
+        if action in ("audit", "spot", "scan", "channels") and self.running:
             return None
         return True
 
-    def begin(self, spot: bool) -> None:
+    def begin(self, spot: bool, scan: bool = False) -> None:
         """Starts a run unless one is already going."""
         if self.running:
             return
@@ -342,7 +375,7 @@ class WifiDiagApp(App):
             if spot else "Reading the network and measuring failed packets.")
         self.refresh_bindings()
         self.draw_progress()
-        self.collect(spot)
+        self.collect(spot, scan)
 
     def on_step(self, name: str) -> None:
         self.current = self.steps.index(name)
@@ -372,12 +405,12 @@ class WifiDiagApp(App):
         self.title = f"({self.current + 1}/{total}) Wi-Fi Diagnostics"
 
     @work(thread=True, exclusive=True)
-    def collect(self, spot: bool) -> None:
+    def collect(self, spot: bool, scan: bool) -> None:
         try:
             report = wifi_collect.run(
                 self.config, self.routers, spot, self.duration, self.interval,
                 lambda name: self.call_from_thread(self.on_step, name),
-                watch=self.watch)
+                watch=self.watch, scan=scan)
         except Exception as error:  # isolation point: show it, keep the app up
             self.log.error(repr(error))
             self.call_from_thread(self.failed, f"{type(error).__name__}: {error}")
@@ -417,6 +450,7 @@ class WifiDiagApp(App):
                        "  Press s to run a spot test, ? for help.", style="bold")
         self.query_one("#summary", Static).update(summary)
         self.show_detail(0)
+        self.show_why(0)
         if spot:
             self.query_one(TabbedContent).active = "t-spot"
         self.refresh_bindings()
@@ -432,10 +466,27 @@ class WifiDiagApp(App):
                 text.append("Fix: " + item["action"], style="green")
         self.query_one("#detail", Static).update(text)
 
+    def show_why(self, row: int) -> None:
+        """Explains the suggestion on the highlighted channel plan row."""
+        plan = {(s["ap"], s["band"], s["current"]): s
+                for s in (self.report or {}).get("suggestions", [])}
+        table = self.query_one("#channels", DataTable)
+        text = Text("No suggestion for this radio.")
+        if 0 <= row < table.row_count:
+            cells = table.get_row_at(row)
+            ap, band, channel, width = (str(c) for c in cells[:4])
+            item = plan.get((ap, band, f"{channel} @ {width}"))
+            if item:
+                text = Text(f"{ap} {band} GHz: {item['data']}\n", style="bold")
+                text.append(item["reason"])
+        self.query_one("#why", Static).update(text)
+
     def on_data_table_row_highlighted(
             self, event: DataTable.RowHighlighted) -> None:
         if event.data_table.id == "findings":
             self.show_detail(event.cursor_row)
+        elif event.data_table.id == "channels":
+            self.show_why(event.cursor_row)
 
     def action_export(self) -> None:
         if not self.report:

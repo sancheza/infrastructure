@@ -3,6 +3,8 @@
 
 # Address pinged to test the internet side.
 external = "1.1.1.1"
+# Your network names, so they are not counted as neighbors.
+my_networks = ["example-network"]
 # Allow channel suggestions that need radar detection (DFS).
 allow_dfs = false
 # Live MAC reservation service. Needs MACADDR_SERVICE_READ_TOKEN in the

@@ -19,7 +19,7 @@ import pathlib
 import sys
 from typing import List, Optional
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,6 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--interval", type=float, default=0.2,
                         help="Seconds between pings, at least 0.1 "
                              "(default: %(default)s)")
+    parser.add_argument("--scan", action="store_true",
+                        help="With --report or --json: have the ASUS units scan "
+                             "for nearby networks first; devices may stall")
     parser.add_argument("--watch", type=float, default=60,
                         help="Seconds to count failed packets when there is no "
                              "spot test; 0 skips it (default: %(default)s)")
@@ -70,6 +73,10 @@ def print_report(report: dict) -> None:
         console.print(f"           {item['detail']} {item['action']}",
                       markup=False)
     rows = wifi_diag_app.table_rows(report)
+    for plan in report["suggestions"]:
+        if plan["change"]:
+            console.print(f"Suggestion: {plan['ap']} {plan['band']} GHz to "
+                          f"{plan['suggested']}. {plan['reason']}", markup=False)
     for name, title in (("channels", "Channel plan"), ("spot", "Spot test")):
         if rows[name]:
             table = Table(*wifi_diag_app.TABLES[name], title=title)
@@ -116,7 +123,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         report = wifi_collect.run(
             config, args.routers, args.spot_test, args.duration, args.interval,
             None if args.json else lambda name: print(f"{name}...", flush=True),
-            args.watch)
+            args.watch, args.scan)
         if args.json:
             print(json.dumps(report, indent=2))
         else:

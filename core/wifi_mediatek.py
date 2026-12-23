@@ -30,7 +30,11 @@ _FULL_COMMAND = (
     "echo @@FLAGS; for i in $(ls /sys/class/net | grep -E '^(ra|rai)[0-9]'); "
     "do echo $i $(cat /sys/class/net/$i/flags); done; "
     "echo @@BRIDGE; brctl show; "
-    "for i in ra0 rai0; do echo @@SURVEY $i; iwpriv $i get_site_survey; done; "
+    # The driver returns about 1000 characters; ask again from the next entry.
+    "for i in ra0 rai0; do echo @@SURVEY $i; s=0; while [ $s -lt 96 ]; do "
+    "out=$(iwpriv $i get_site_survey $s); echo \"$out\"; "
+    "n=$(echo \"$out\" | grep -oiE '([0-9a-f]{2}:){5}[0-9a-f]{2} +[^ ]+ +[^ ]+ "
+    "+[0-9]+ +11' | wc -l); [ $n -eq 0 ] && break; s=$((s+n)); done; done; "
     + _SAMPLE_COMMAND
 )
 
@@ -41,6 +45,10 @@ _STATION = re.compile(
 _SURVEY = re.compile(
     r"(?<!\S)(\d{1,3}) +(.{0,33}?) *([0-9a-f]{2}(?::[0-9a-f]{2}){5}) +\S+ +\S+"
     r" +(\d+) +11[a-z/]+", re.IGNORECASE)
+
+
+_SCAN_COMMAND = (
+    "iwpriv ra0 set SiteSurvey=1; iwpriv rai0 set SiteSurvey=1; sleep 8; ")
 
 
 class AccessPointError(Exception):
@@ -136,12 +144,13 @@ def parse_bridge(text: str) -> List[str]:
 
 def parse_survey(text: str) -> List[Dict[str, Any]]:
     """Reads the neighbor list the access point already holds."""
-    return [{
+    found = {match.group(3).upper(): {
         "channel": int(match.group(1)),
         "ssid": match.group(2).strip(),
         "bssid": match.group(3).upper(),
         "signal_percent": int(match.group(4)),
-    } for match in _SURVEY.finditer(text)]
+    } for match in _SURVEY.finditer(text)}
+    return list(found.values())
 
 
 def _setting(dat: str, key: str, index: int) -> Optional[int]:
@@ -240,9 +249,15 @@ def run_ssh(host: str, command: str, user: str = "admin",
     return result.stdout
 
 
-def read_full(host: str, **ssh: Any) -> Dict[str, Any]:
-    """Reads settings, interfaces, neighbors, counters and stations."""
-    return parse_full(run_ssh(host, _FULL_COMMAND, **ssh))
+def read_full(host: str, scan: bool = False, **ssh: Any) -> Dict[str, Any]:
+    """Reads settings, interfaces, neighbors, counters and stations.
+
+    Args:
+        host: Access point address.
+        scan: First scan for nearby networks. Devices may stall briefly.
+    """
+    command = (_SCAN_COMMAND if scan else "") + _FULL_COMMAND
+    return parse_full(run_ssh(host, command, timeout=60, **ssh))
 
 
 def read_sample(host: str, **ssh: Any) -> Dict[str, Any]:

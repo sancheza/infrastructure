@@ -36,7 +36,8 @@ What it does
      - With a spot test: pings the router, DNS server, access points and an
        internet address at once, and reads the radios before, during and after
    * - 5
-     - Lists findings, worst first, and suggests channels
+     - Lists findings, worst first, and suggests channels from the networks
+       each access point hears
 
 Terms
 -----
@@ -190,6 +191,15 @@ Then open the Findings tab and highlight a row to read its fix.
 A channel set to Auto, and an overlap between radios not known to hear each
 other, are listed as information.
 
+Channel suggestions
+~~~~~~~~~~~~~~~~~~~
+
+Open the Channel plan tab and highlight a row to see why. Press ``n`` first to
+have the ASUS access points scan for nearby networks; their devices may stall
+for a few seconds. The E3200 and Fios router list nearby networks on their
+settings page; lists older than 7 days are ignored. The tool never changes a
+channel.
+
 Step 5. Compare before and after a change
 -----------------------------------------
 
@@ -267,6 +277,8 @@ Reference
      - Print findings and channel plan
    * - ``--json``
      - Print the full report
+   * - ``--scan``
+     - With ``--report`` or ``--json``, scan for nearby networks first
    * - ``--watch SECONDS``
      - Time to count failed packets without a spot test (default 60, 0 skips)
    * - ``--routers ADDRESSES``
@@ -285,6 +297,8 @@ Reference
      - Refresh
    * - ``s``
      - Spot test
+   * - ``n``
+     - Scan for nearby networks
    * - ``c``
      - Enter channels for access points the tool cannot read
    * - ``e``

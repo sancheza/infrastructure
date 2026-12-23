@@ -69,7 +69,8 @@ def radios_of(aps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def _heard(a: Dict[str, Any], b: Dict[str, Any]) -> Optional[int]:
     """Signal percent at which either radio hears the other, or None."""
     levels = [n["signal_percent"] for x, y in ((a, b), (b, a))
-              for n in x.get("neighbors", []) if n["bssid"] == y.get("bssid")]
+              for n in x.get("neighbors", [])
+              if n.get("bssid") and n["bssid"] == y.get("bssid")]
     return max(levels) if levels else None
 
 
@@ -293,33 +294,3 @@ def address_findings(reservations: Dict[str, Any], arp: Dict[str, str],
             f"Compared with {source}: {', '.join(others)}.",
             "Update the file if it is out of date."))
     return found
-
-
-def suggestions(aps: List[Dict[str, Any]],
-                allow_dfs: bool = False) -> List[Dict[str, Any]]:
-    """Proposes a channel and width for each radio with the least overlap."""
-    plans = {"2.4": [(c, 20) for c in (1, 6, 11)]}
-    five = [(36, 80), (149, 80)]
-    if allow_dfs:
-        five += [(52, 80), (100, 80), (116, 80)]
-    result = []
-    for band in ("2.4", "5"):
-        radios = [r for r in radios_of(aps) if r["band"] == band]
-        options = plans.get(band, five)
-        if band == "5" and len(radios) > len(options):
-            options = [(36, 40), (44, 40), (149, 40), (157, 40)]
-        used: List[Any] = []
-        for r in sorted(radios, key=lambda x: x["ap"]):
-            def cost(option):
-                clashes = sum(1 for other in used if wifi_channels.overlap(
-                    band, option, other))
-                current = (r["channel"], r.get("width"))
-                return clashes, option != current
-            best = min(options, key=cost)
-            used.append(best)
-            result.append({
-                "ap": r["ap"], "band": band,
-                "current": f"{r['channel']} @ {r.get('width') or '?'}",
-                "suggested": f"{best[0]} @ {best[1]}",
-                "change": best != (r["channel"], r.get("width"))})
-    return result

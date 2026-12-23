@@ -1,7 +1,8 @@
 """Reads channel settings from a Verizon router or extender (including the
 Verizon E3200) through its web interface.
 
-One login, one page, then logout. Only channel and width values are kept.
+One login, one page, then logout. Channel and width values are kept, with the
+nearby networks the router lists on the same page.
 """
 
 import contextlib
@@ -58,6 +59,28 @@ def parse_channels(script: str) -> List[Dict[str, Any]]:
     return radios
 
 
+def parse_neighbors(script: str) -> List[Dict[str, Any]]:
+    """Reads the nearby networks the settings script lists.
+
+    Returns:
+        `{ssid, channel, width, rssi_dbm, seen}`, where seen is a date.
+    """
+    found = []
+    for block in re.findall(r"\{[^{}]*\}", script):
+        try:
+            item = json.loads(block)
+            found.append({
+                "ssid": str(item.get("ssid", "")),
+                "channel": int(item.get("primary_channel") or item["channel"]),
+                "width": int(item.get("bw") or 20),
+                "rssi_dbm": int(item["rssi"]),
+                "seen": str(item.get("timestamp", ""))[:10] or None,
+            })
+        except (ValueError, KeyError, TypeError):
+            continue  # not a network entry
+    return found
+
+
 def read_radios(host: str) -> List[Dict[str, Any]]:
     """Logs in, reads the channel settings and logs out.
 
@@ -96,7 +119,13 @@ def read_radios(host: str) -> List[Dict[str, Any]]:
             pass
         try:
             with opener.open(f"{base}/{_PAGE}", timeout=8) as reply:
-                radios = parse_channels(reply.read().decode("utf-8", "ignore"))
+                script = reply.read().decode("utf-8", "ignore")
+            radios = parse_channels(script)
+            neighbors = parse_neighbors(script)
+            for radio in radios:
+                radio["neighbors"] = [
+                    n for n in neighbors
+                    if (n["channel"] <= 14) == (radio["band"] == "2.4")]
         finally:
             _logout(opener, base)
     except urllib.error.HTTPError as error:

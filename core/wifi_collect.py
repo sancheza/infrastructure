@@ -7,13 +7,14 @@ import io
 import pathlib
 import time
 import tomllib
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from core import wifi_channel_store
 from core import wifi_client
 from core import wifi_findings
 from core import wifi_mediatek
 from core import wifi_netgear
+from core import wifi_recommend
 from core import wifi_reservations
 from core import wifi_spot
 from core import wifi_verizon
@@ -84,7 +85,7 @@ def manual_radios(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
              else int(r.get("width", 20))} for r in entries]
 
 
-def read_ap(spec: Dict[str, Any]) -> Dict[str, Any]:
+def read_ap(spec: Dict[str, Any], scan: bool = False) -> Dict[str, Any]:
     """Reads one access point, or returns its hand-written radio settings."""
     ap = {"name": spec["name"], "host": spec.get("host"), "type": spec["type"],
           "radios": [], "interfaces": [], "stations": [], "error": None}
@@ -101,7 +102,7 @@ def read_ap(spec: Dict[str, Any]) -> Dict[str, Any]:
             ap["radios"] = wifi_netgear.read_radios(spec["host"])
         else:
             ap.update(wifi_mediatek.read_full(
-                spec["host"], user=spec.get("user", "admin"),
+                spec["host"], scan=scan, user=spec.get("user", "admin"),
                 identity=spec.get("identity")))
     except wifi_mediatek.AccessPointError as error:
         ap["error"] = str(error)
@@ -111,9 +112,10 @@ def read_ap(spec: Dict[str, Any]) -> Dict[str, Any]:
     return ap
 
 
-def _read_aps(specs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _read_aps(specs: List[Dict[str, Any]],
+              scan: bool = False) -> List[Dict[str, Any]]:
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        return list(pool.map(read_ap, specs))
+        return list(pool.map(lambda s: read_ap(s, scan), specs))
 
 
 def _sample(specs: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -226,6 +228,14 @@ def address_check(config: Dict[str, Any], aps: List[Dict[str, Any]],
     return found
 
 
+def own_networks(config: Dict[str, Any],
+                 aps: List[Dict[str, Any]]) -> Set[str]:
+    """Your network names: from the settings and the ASUS radios."""
+    names = set(config.get("my_networks", []))
+    names.update(r["ssid"] for ap in aps for r in ap["radios"] if r.get("ssid"))
+    return names
+
+
 def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
                  client: Dict[str, Any], arp: Dict[str, str],
                  spot: Optional[Dict[str, Any]] = None,
@@ -262,8 +272,8 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
             timespec="seconds"),
         "findings": findings, "access_points": aps, "client": client,
         "address_findings": addresses,
-        "suggestions": wifi_findings.suggestions(
-            aps, bool(config.get("allow_dfs"))),
+        "suggestions": wifi_recommend.recommend(
+            aps, own_networks(config, aps), bool(config.get("allow_dfs"))),
         "spot_test": spot,
     }
 
@@ -271,7 +281,7 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
 def run(config: Dict[str, Any], routers: Optional[str] = None,
         spot: bool = False, duration: float = 30, interval: float = 0.2,
         progress: Optional[Progress] = None,
-        watch: float = WATCH_SECONDS) -> Dict[str, Any]:
+        watch: float = WATCH_SECONDS, scan: bool = False) -> Dict[str, Any]:
     """Runs an audit, with a spot test when asked.
 
     Args:
@@ -282,6 +292,7 @@ def run(config: Dict[str, Any], routers: Optional[str] = None,
         interval: Seconds between pings.
         progress: Called with each step name as it starts.
         watch: Seconds to count failed packets when there is no spot test.
+        scan: Have the ASUS access points scan for nearby networks first.
 
     Returns:
         The report.
@@ -290,7 +301,7 @@ def run(config: Dict[str, Any], routers: Optional[str] = None,
     step(AUDIT_STEPS[0])
     specs = configured_aps(config, routers)
     step(AUDIT_STEPS[1])
-    aps = _read_aps(specs)
+    aps = _read_aps(specs, scan)
     read_at = time.monotonic()
     step(AUDIT_STEPS[2])
     client = wifi_client.snapshot()

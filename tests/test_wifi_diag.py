@@ -1,6 +1,7 @@
 """Tests for wifi_diag. All names and addresses are made up."""
 
 import asyncio
+import datetime
 import json
 import subprocess
 import sys
@@ -12,7 +13,8 @@ from textual.widgets import DataTable, Select
 import wifi_diag_app
 from core import wifi_channel_store, wifi_channels, wifi_client
 from core import wifi_collect, wifi_findings
-from core import wifi_mediatek, wifi_netgear, wifi_reservations, wifi_spot
+from core import wifi_mediatek, wifi_netgear, wifi_recommend
+from core import wifi_reservations, wifi_spot
 from core import wifi_verizon
 
 SCRIPT = str(Path(__file__).resolve().parent.parent / "wifi_diag.py")
@@ -126,8 +128,6 @@ def test_overlap_severity_follows_proximity():
          _ap("b", 153, 40)])
     assert [r[0]["severity"] for r in (far, weak, close)] == [
         "Info", "Warning", "Critical"]
-    plan = wifi_findings.suggestions([_ap("a", 149, 80), _ap("b", 149, 80)])
-    assert {p["suggested"] for p in plan} == {"149 @ 80", "36 @ 80"}
 
 
 @pytest.mark.parametrize("value,expected", [
@@ -261,6 +261,63 @@ def test_unreadable_router_uses_typed_channels(monkeypatch):
         {"name": "v", "type": "verizon", "host": "192.0.2.1",
          "radios": [{"band": "5", "channel": 36, "width": 80}]})
     assert ap["error"] == "login refused" and ap["radios"][0]["channel"] == 36
+
+
+def _radio(name, channel, neighbors=()):
+    return {"name": name, "radios": [{
+        "band": "2.4", "channel": channel, "width": 20,
+        "neighbors": list(neighbors)}]}
+
+
+def _heard_on(channel, percent, ssid="other", **extra):
+    return {"channel": channel, "signal_percent": percent, "ssid": ssid,
+            **extra}
+
+
+def test_recommends_away_from_strong_neighbors():
+    heard = [_heard_on(6, 100), _heard_on(4, 60), _heard_on(11, 90)]
+    plan = wifi_recommend.recommend([_radio("a", 6, heard)], set())[0]
+    assert (plan["suggested"], plan["change"]) == ("1 @ 20", True)
+    assert "2 strong" in plan["reason"]
+
+
+def test_keeps_channel_without_a_clear_gain():
+    heard = [_heard_on(1, 40), _heard_on(6, 40), _heard_on(11, 40)]
+    assert not wifi_recommend.recommend(
+        [_radio("a", 6, heard)], set())[0]["change"]
+
+
+def test_own_and_old_networks_are_not_counted():
+    day = datetime.date(2026, 6, 30)
+    own = [_heard_on(6, 100, "mine")]
+    old = [{"channel": 6, "rssi_dbm": -30, "ssid": "x", "seen": "2026-05-01"}]
+    first = wifi_recommend.recommend([_radio("a", 6, own)], {"mine"},
+                                     today=day)[0]
+    second = wifi_recommend.recommend([_radio("a", 6, old)], set(),
+                                      today=day)[0]
+    assert first["suggested"] == "-" and second["suggested"] == "-"
+    assert "too old" in second["data"]
+
+
+def test_no_suggestion_without_neighbor_data():
+    plan = wifi_recommend.recommend([_radio("a", 6), _radio("b", 6)], set())
+    assert [(p["suggested"], p["change"]) for p in plan] == [("-", False)] * 2
+
+
+def test_moves_away_from_an_own_router_it_cannot_see():
+    heard = [_heard_on(1, 30), _heard_on(6, 30), _heard_on(11, 30)]
+    plan = {p["ap"]: p for p in wifi_recommend.recommend(
+        [_radio("a", 6, heard), _radio("b", 6)], set())}
+    assert plan["a"]["change"] and not plan["b"]["change"]
+
+
+def test_verizon_neighbors():
+    page = ('addROD("wlchannels", { "wlchannels": [ { "ssid": "n", '
+            '"wlname": "wl0", "channel": 6, "primary_channel": 6, "bw": 20, '
+            '"rssi": -40, "timestamp": "2026-06-30T01:00:00" } ] });')
+    assert wifi_verizon.parse_neighbors(page) == [{
+        "ssid": "n", "channel": 6, "width": 20, "rssi_dbm": -40,
+        "seen": "2026-06-30"}]
 
 
 def test_client_parsers():
