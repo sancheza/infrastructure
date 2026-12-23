@@ -11,7 +11,7 @@ ORDER = {CRITICAL: 0, WARNING: 1, INFO: 2}
 CCA_WARN, CCA_CRITICAL = 50, 70
 PER_WARN, PER_CRITICAL = 10, 25
 MIN_PACKETS = 100
-LOSING_PERCENT = 4  # two of the 50 pings sent to each device
+LOSING_PERCENT = 2  # wired and 5 GHz devices lose about none
 RECENT_RESTART_S = 86400
 STRONG_RSSI = -65
 STRONG_NEIGHBOR_PERCENT = 60
@@ -219,7 +219,7 @@ def device_finding(label: str, severity: str, radio: Dict[str, Any],
         return finding(
             INFO, f"{label}: {percent}% failed sends, but no data lost",
             f"All {len(checked)} device(s) that answer ping lost under "
-            f"{LOSING_PERCENT}%.{unchecked}{history}",
+            f"{LOSING_PERCENT}% of 1,000 full-size pings.{unchecked}{history}",
             "Nothing to do unless something on this network stalls.")
     return finding(
         severity, f"{label}: {percent}% of packets failing now",

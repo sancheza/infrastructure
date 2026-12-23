@@ -155,7 +155,7 @@ def test_only_current_failures_warn(ok, failed, average_bad, severity, words):
 
 
 @pytest.mark.parametrize("loss,severity,words", [
-    (10.0, "Critical", "losing data to 1"),
+    (3.0, "Critical", "losing data to 1"),
     (0.0, "Info", "but no data lost"),
     (None, "Critical", "failing now")])
 def test_failing_radio_is_judged_by_its_devices(loss, severity, words):
@@ -166,10 +166,20 @@ def test_failing_radio_is_judged_by_its_devices(loss, severity, words):
                        "seconds": 60}}]}
     reply = {"received": 0 if loss is None else 45, "loss_percent": loss}
     wifi_devices.check([ap], {STATION: "192.0.2.9"}, {}, 10,
-                       ping=lambda *args: reply)
+                       ping=lambda host: reply)
     found = wifi_findings.radio_findings([ap])[0]
     assert found["severity"] == severity and words in found["title"]
     assert "2.0 hours ago" in wifi_findings.restart_findings([ap])[0]["title"]
+
+
+def test_load_ping_adds_up_streams(monkeypatch):
+    def fake(host, count, interval, progress=None, size=None):
+        lost = 0 if size is None else 3
+        return {"sent": count, "received": count - lost}
+
+    monkeypatch.setattr(wifi_spot, "ping", fake)
+    assert wifi_devices.load_ping("192.0.2.9") == {
+        "received": 970, "loss_percent": 3.0}
 
 
 def test_restarted_counters_are_not_measured():

@@ -87,7 +87,8 @@ RESULTS = """
 
 A router sends your data in small pieces called **packets**. Some do not arrive.
 The tool counts for 60 seconds. A high number alone does not mean you lose
-anything, so the tool then pings every device on that router.
+anything, so the tool then sends each device on that router 1,000 full-size
+pings, one device at a time. This takes about 10 seconds per device.
 
 | You see | It means |
 |---|---|

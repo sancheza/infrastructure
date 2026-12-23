@@ -42,7 +42,7 @@ GLOSSARY = {
     "Average": "Radios tab: failed share since the access point started, which is history. Spot test tab: average round trip in milliseconds.",
     "Device": "MAC address of a connected device.",
     "Name": "Name from your reservations. Filled in for radios that needed checking.",
-    "Pings lost": "Share of 50 pings the device did not answer. 'no reply' means it answered none, often because it ignores ping. '-' means it was not checked.",
+    "Pings lost": "Share of about 1,000 full-size pings the device did not answer. 2% or more is losing data. 'no reply' means it answered none, often because it ignores ping. '-' means it was not checked.",
     "Signal": "Signal the access point hears from the device, in dBm. Closer to 0 is stronger; -65 or better is strong.",
     "To device": "Rate the access point last used to send to the device, Mbps. This is the device's receive rate.",
     "From device": "Rate the device last used to send to the access point, Mbps.",
@@ -127,7 +127,7 @@ def table_rows(report: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
             if device:
                 value = device["loss_percent"]
                 lost = (Text("no reply", style="dim") if value is None else
-                        Text(f"{value}%", style="red" if value >= 4 else "green"))
+                        Text(f"{value}%", style="red" if value >= 2 else "green"))
             signal = s["rssi_dbm"]
             style = ("green" if (signal or -99) >= -60 else
                      "#ffaf00" if (signal or -99) >= -74 else "red")

@@ -217,8 +217,9 @@ Change the setting on the access point, then:
 
 **You should see** two files. Compare ``spot_test`` and ``findings`` in each.
 Failed packets are measured over the spot test, or over 60 seconds without
-one. When a radio is at 10% or more, its devices are pinged: the finding is a
-warning if a device loses data, and information if none does. The average since the access point
+one. When a radio is at 10% or more, each of its devices gets about 1,000
+full-size pings in ten seconds: the finding is a warning if a device loses 2%
+or more, and information if none does. The average since the access point
 started is shown as information. A radio that sends under 100 packets has too
 little traffic to judge.
 

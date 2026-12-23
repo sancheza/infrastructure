@@ -26,7 +26,8 @@ def summarize(sent: int, times: List[float]) -> Dict[str, Any]:
 
 
 def ping(host: str, count: int, interval: float,
-         progress: Optional[Callable[[int], None]] = None) -> Dict[str, Any]:
+         progress: Optional[Callable[[int], None]] = None,
+         size: Optional[int] = None) -> Dict[str, Any]:
     """Sends `count` pings to one host.
 
     Args:
@@ -34,11 +35,14 @@ def ping(host: str, count: int, interval: float,
         count: Packets to send.
         interval: Seconds between packets.
         progress: Called with the number of replies so far.
+        size: Data bytes per ping; None for the system default.
 
     Returns:
         The summary from `summarize`, plus `error` when ping did not run.
     """
-    argv = ["ping", "-n", "-c", str(count), "-i", str(interval), host]
+    argv = ["ping", "-n", "-c", str(count), "-i", str(interval)]
+    argv += ["-s", str(size)] if size else []
+    argv.append(host)
     seen: Dict[int, float] = {}
     try:
         with subprocess.Popen(argv, stdout=subprocess.PIPE,
