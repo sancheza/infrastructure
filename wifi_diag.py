@@ -19,7 +19,7 @@ import pathlib
 import sys
 from typing import List, Optional
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 
 
 def build_parser() -> argparse.ArgumentParser:

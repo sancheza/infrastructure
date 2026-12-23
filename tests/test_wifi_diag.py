@@ -197,6 +197,23 @@ def test_device_switching_access_points():
     assert not wifi_findings.hop_findings([ap("a", 900), ap("b", 500)], {})
 
 
+def test_overlap_advice_matches_the_channel_plan():
+    near = [{"bssid": "02:00:00:00:01:09", "signal_percent": 100,
+             "channel": 11, "ssid": "mine"}]
+    aps = [
+        {"name": "a", "radios": [{"band": "2.4", "channel": 11, "width": 20,
+                                  "neighbors": near}]},
+        {"name": "b", "mac": "02:00:00:00:01:06",
+         "radios": [{"band": "2.4", "channel": 11, "width": 20}]}]
+    plan = wifi_recommend.recommend(aps, {"mine"})
+    found = wifi_findings.channel_findings(aps, plan)[0]
+    assert found["severity"] == "Info" and "Leave it" in found["action"]
+    assert "hear each other at 100%" in found["detail"]
+    plan[0].update(change=True, suggested="1 @ 20")
+    found = wifi_findings.channel_findings(aps, plan)[0]
+    assert found["severity"] == "Critical" and "1 @ 20" in found["action"]
+
+
 def test_moves_during_a_radio_restart_are_ignored():
     def event(mac, age):
         return {"mac": mac, "joined": True, "age_s": age}

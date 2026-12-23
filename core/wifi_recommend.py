@@ -10,6 +10,7 @@ import datetime
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from core import wifi_channels
+from core import wifi_findings
 
 SAME_CHANNEL_WEIGHT = 0.7
 UNKNOWN_OWN_WEIGHT = 0.5
@@ -59,7 +60,7 @@ def _no_reason_to_move(radio: Dict[str, Any]) -> Optional[str]:
         return "its devices cannot be checked"
     losing = sum(d["loss_percent"] >= LOSING_PERCENT for d in checked)
     if not losing:
-        return "no device on it is losing data"
+        return "no device that answers ping is losing data"
     if losing < 2 or losing * 2 < len(checked):
         return (f"only {losing} of {len(checked)} devices lose data, which "
                 "points to the device")
@@ -89,13 +90,12 @@ def _score(radio: Dict[str, Any], option: Tuple[int, int],
             networks += 1
             strong += strength(n) >= STRONG
     shared = []
-    by_address = {n.get("bssid"): strength(n)
-                  for n in radio.get("neighbors", []) if n.get("bssid")}
     for other in others:
         weight = _overlaps(band, option, other["planned"])
         if weight:
-            cost += weight * by_address.get(other.get("bssid"),
-                                            UNKNOWN_OWN_WEIGHT)
+            heard_at = [strength(n) for n in radio.get("neighbors", [])
+                        if wifi_findings.same_device(n.get("bssid"), other)]
+            cost += weight * max(heard_at, default=UNKNOWN_OWN_WEIGHT)
             shared.append(other["ap"])
     text = []
     if heard:
@@ -120,11 +120,11 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
         today: Date used to judge how old neighbor readings are.
 
     Returns:
-        `{ap, band, current, suggested, change, reason, data}` per radio. The
+        `{ap, band, current, suggested, change, reason, data, why}` per radio. The
         width is never changed.
     """
     today = today or datetime.date.today()
-    radios = [dict(r, ap=ap["name"]) for ap in aps
+    radios = [dict(r, ap=ap["name"], ap_mac=ap.get("mac")) for ap in aps
               for r in ap.get("radios", [])
               if r.get("up", True) and r.get("width") and r["band"] != "6"]
     for r in radios:
@@ -146,7 +146,8 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
                 "ap": r["ap"], "band": r["band"],
                 "current": f"{r['channel']} @ {r['width']}",
                 "suggested": "-", "change": False,
-                "reason": f"No suggestion: {why}.", "data": why})
+                "reason": f"No suggestion: {why}.", "data": why,
+                "why": "nothing is known about what it hears"})
             continue
         if r["band"] == "2.4":
             channels = wifi_channels.NON_OVERLAPPING_2G
@@ -182,5 +183,7 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
             "ap": r["ap"], "band": r["band"],
             "current": f"{r['channel']} @ {r['width']}",
             "suggested": suggested, "change": best != current,
-            "reason": reason, "data": data})
+            "reason": reason, "data": data,
+            "why": why_not or ("another channel is less crowded" if best != current
+                               else "no other channel is clearly better")})
     return result

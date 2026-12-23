@@ -275,7 +275,12 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
                 "This tool cannot read this model, so overlap with it is not "
                 "checked.", "Press c in the dashboard to enter its channels."))
             findings[-1]["ap"] = ap["host"]
-    findings += wifi_findings.channel_findings(aps)
+    for ap in aps:
+        if ap["host"] in arp:
+            ap["mac"] = wifi_client.normalize_mac(arp[ap["host"]])
+    suggestions = wifi_recommend.recommend(
+        aps, own_networks(config, aps), bool(config.get("allow_dfs")))
+    findings += wifi_findings.channel_findings(aps, suggestions)
     findings += wifi_findings.duplicate_findings(aps)
     findings += wifi_findings.radio_findings(aps)
     findings += wifi_findings.restart_findings(aps)
@@ -296,8 +301,7 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
             timespec="seconds"),
         "findings": findings, "access_points": aps, "client": client,
         "address_findings": addresses,
-        "suggestions": wifi_recommend.recommend(
-            aps, own_networks(config, aps), bool(config.get("allow_dfs"))),
+        "suggestions": suggestions,
         "spot_test": spot,
     }
 

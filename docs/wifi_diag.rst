@@ -175,9 +175,9 @@ Then open the Findings tab and highlight a row to read its fix.
    * - Channel busy
      - 50%
      - 70%
-   * - Overlapping radios that hear each other
-     - Below 60%
-     - 60% or more
+   * - Overlapping radios where a change is suggested
+     - Yes
+     - They hear each other at 60% or more
    * - Signal -65 dBm or better, on a radio that is failing packets
      - Yes
      -
@@ -188,8 +188,9 @@ Then open the Findings tab and highlight a row to read its fix.
      - Idle link
      - During a spot test
 
-A channel set to Auto, and an overlap between radios not known to hear each
-other, are listed as information.
+A channel set to Auto is listed as information. An overlap between your own
+routers is a warning only when the channel plan suggests a change; otherwise it
+is information that says why to leave it.
 
 Channel suggestions
 ~~~~~~~~~~~~~~~~~~~

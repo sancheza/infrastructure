@@ -1,7 +1,7 @@
 """Turns collected Wi-Fi facts into ranked findings and channel suggestions."""
 
 import itertools
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from core import wifi_channels
 from core import wifi_client
@@ -68,20 +68,61 @@ def average_percent(radio: Dict[str, Any]) -> Optional[float]:
 
 def radios_of(aps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Flattens the active radios of every access point."""
-    return [{**radio, "ap": ap["name"]} for ap in aps
+    return [{**radio, "ap": ap["name"], "ap_mac": ap.get("mac")} for ap in aps
             for radio in ap.get("radios", []) if radio.get("up", True)]
+
+
+def same_device(bssid: Optional[str], radio: Dict[str, Any]) -> bool:
+    """Reports whether a scanned radio address belongs to this access point.
+
+    A router's radio addresses usually differ from its network address only in
+    the last part, which is how a router without a readable address is found.
+    """
+    if not bssid:
+        return False
+    if radio.get("bssid"):
+        return bssid == radio["bssid"]
+    mac = radio.get("ap_mac")
+    return bool(mac) and bssid[:14] == mac[:14]
 
 
 def _heard(a: Dict[str, Any], b: Dict[str, Any]) -> Optional[int]:
     """Signal percent at which either radio hears the other, or None."""
     levels = [n["signal_percent"] for x, y in ((a, b), (b, a))
               for n in x.get("neighbors", [])
-              if n.get("bssid") and n["bssid"] == y.get("bssid")]
+              if same_device(n.get("bssid"), y)]
     return max(levels) if levels else None
 
 
-def channel_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
-    """Checks the channel plan across every access point."""
+def verdict(a: Dict[str, Any], b: Dict[str, Any],
+            plan: List[Dict[str, Any]]) -> Tuple[bool, str]:
+    """Says what to do about two overlapping radios, matching the channel plan.
+
+    Returns:
+        Whether a change is suggested, and the advice.
+    """
+    entries = [p for r in (a, b) for p in plan
+               if p["ap"] == r["ap"] and p["band"] == r["band"]
+               and p["current"] == f"{r['channel']} @ {r['width']}"]
+    for p in entries:
+        if p["change"]:
+            return True, (f"Try {p['ap']} on {p['suggested']}; see the Channel "
+                          "plan tab.")
+    reasons = "; ".join(f"{p['ap']}: {p['why']}" for p in entries)
+    return False, f"Leave it as it is. {reasons}." if reasons else (
+        "Leave it unless you see problems.")
+
+
+def channel_findings(aps: List[Dict[str, Any]],
+                     plan: Optional[List[Dict[str, Any]]] = None
+                     ) -> List[Dict[str, str]]:
+    """Checks the channel plan across every access point.
+
+    Args:
+        aps: Access points with their radios.
+        plan: The channel suggestions. An overlap is a warning only when the
+            plan suggests a change; without a plan, proximity alone decides.
+    """
     found = []
     radios = radios_of(aps)
     for r in radios:
@@ -117,12 +158,17 @@ def channel_findings(aps: List[Dict[str, Any]]) -> List[Dict[str, str]]:
                     CRITICAL if heard >= STRONG_NEIGHBOR_PERCENT else WARNING)
         proximity = (f"They hear each other at {heard}%." if heard is not None
                      else "How well they hear each other is not known.")
+        action = "See the channel suggestions."
+        if plan is not None:
+            change, action = verdict(a, b, plan)
+            severity = (INFO if not change else
+                        CRITICAL if severity == CRITICAL else WARNING)
         found.append(finding(
             severity,
             f"{a['band']} GHz {kind} overlap: {a['ap']} and {b['ap']}",
             f"{a['ap']} ch {a['channel']} @ {a['width']} MHz, {b['ap']} ch "
             f"{b['channel']} @ {b['width']} MHz. {proximity}",
-            "See the channel suggestions."))
+            action))
     return found
 
 
