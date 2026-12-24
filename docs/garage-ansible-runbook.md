@@ -72,6 +72,10 @@ Set per host in `ansible/inventory/host_vars/<host>.yml`. Defaults are in `ansib
 | `garage_keys` | List of `{name, buckets: [{bucket, read, write, owner}]}` | `[]` |
 | `garage_s3_bind` | S3 listen address | `0.0.0.0:3900` |
 | `garage_admin_bind` | Admin API listen address | `[::]:3903` |
+| `garage_tune_pi_memory` | Apply Raspberry Pi headless memory/swap tuning | `true` |
+| `garage_gpu_mem` | GPU memory split in `/boot/firmware/config.txt` (MB) | `16` |
+| `garage_vm_swappiness` | `vm.swappiness` in `/etc/sysctl.d/99-garage-vm.conf` | `10` |
+| `garage_vm_vfs_cache_pressure` | `vm.vfs_cache_pressure` in `/etc/sysctl.d/99-garage-vm.conf` | `200` |
 
 > [!NOTE]
 > Remember to set `garage_capacity` to the usable size of the new drive. It has no default.
@@ -86,17 +90,18 @@ Each task is idempotent: a second run reports `changed=0`.
 |---|---|---|---|
 | 1 | `main.yml` | Fail unless `garage_capacity` is set with a unit suffix | `assert` |
 | 2 | `install.yml` | Install `ca-certificates`, `curl`, `openssl`, `tmux` (Docker comes from the `docker` role, run first by the playbook) | `apt` state |
-| 3 | `storage.yml` | Fail when `/dev/disk/by-label/<label>` is absent | The role never formats a disk |
-| 4 | `storage.yml` | Add `LABEL=<label>` to `/etc/fstab`, reload systemd, mount when not mounted | `garage_manage_fstab`, `mountpoint -q` |
-| 5 | `storage.yml` | Create `meta` and `data` directories | `file` state |
-| 6 | `config.yml` | Create `secrets.yml` (mode 0600, `force: false`) from the existing `garage.toml` if present, otherwise from `openssl rand -hex 32` (RPC secret) and `openssl rand -base64 32` (admin and metrics tokens) | Skipped when `secrets.yml` exists |
-| 7 | `config.yml` | Template `/etc/garage/garage.toml`, mode 0600 | `template` |
-| 8 | `config.yml` | Template the compose file with the pinned image | `template` |
-| 9 | `cluster.yml` | `docker compose up -d`; restart the container when only `garage.toml` changed | Compose output |
-| 10 | `cluster.yml` | Wait for `<admin url>/health` to return 200 | Up to `garage_health_retries` x `garage_health_delay` seconds (15 minutes by default) |
-| 11 | `cluster.yml` | Assign the layout and apply it | `GetClusterLayout` shows no roles |
-| 12 | `resources.yml` | Create each bucket in `garage_buckets` | `garage bucket info` fails |
-| 13 | `resources.yml` | Create each key in `garage_keys`, save its ID and secret to `/root/garage-keys/<name>` (0600, `force: false`), grant its bucket permissions | `garage key list` |
+| 3 | `memory.yml` | Trim `/boot/firmware/config.txt` (`gpu_mem=16`, disable audio/camera/display/KMS), switch `rpi-swap` to `zram` only and remove `/var/swap`, set `vm.swappiness`/`vm.vfs_cache_pressure`, and default systemd to `multi-user.target` (`config.txt` takes effect on reboot) | `garage_tune_pi_memory` |
+| 4 | `storage.yml` | Fail when `/dev/disk/by-label/<label>` is absent | The role never formats a disk |
+| 5 | `storage.yml` | Add `LABEL=<label>` to `/etc/fstab`, reload systemd, mount when not mounted | `garage_manage_fstab`, `mountpoint -q` |
+| 6 | `storage.yml` | Create `meta` and `data` directories | `file` state |
+| 7 | `config.yml` | Create `secrets.yml` (mode 0600, `force: false`) from the existing `garage.toml` if present, otherwise from `openssl rand -hex 32` (RPC secret) and `openssl rand -base64 32` (admin and metrics tokens) | Skipped when `secrets.yml` exists |
+| 8 | `config.yml` | Template `/etc/garage/garage.toml`, mode 0600 | `template` |
+| 9 | `config.yml` | Template the compose file with the pinned image | `template` |
+| 10 | `cluster.yml` | `docker compose up -d`; restart the container when only `garage.toml` changed | Compose output |
+| 11 | `cluster.yml` | Wait for `<admin url>/health` to return 200 | Up to `garage_health_retries` x `garage_health_delay` seconds (15 minutes by default) |
+| 12 | `cluster.yml` | Assign the layout and apply it | `GetClusterLayout` shows no roles |
+| 13 | `resources.yml` | Create each bucket in `garage_buckets` | `garage bucket info` fails |
+| 14 | `resources.yml` | Create each key in `garage_keys`, save its ID and secret to `/root/garage-keys/<name>` (0600, `force: false`), grant its bucket permissions | `garage key list` |
 
 The TUI (`garage-tui-spec.md`) is not installed by this role yet.
 
