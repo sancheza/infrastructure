@@ -15,11 +15,11 @@ session. Auto-detects the platform:
 - **Linux** -- real dBm via ``iw``/``iwconfig`` (no ``sudo`` needed),
   falling back to ``nmcli``'s 0-100% quality (converted to an
   *approximate* dBm, marked with ``~``) if neither is present.
-- **Windows** -- via WSL, Git Bash, MSYS2, or Cygwin, shelling out to
-  ``netsh.exe wlan show interfaces``. Native cmd.exe/PowerShell can't run
-  this script directly. Windows only exposes a 0-100% quality (no true
-  dBm), so the value shown is likewise an approximate ``~`` conversion,
-  and parsing assumes an English-language Windows install.
+- **Windows** -- via WSL, Git Bash, MSYS2, or Cygwin. Reads real dBm from
+  the Windows WLAN API through ``powershell.exe``. If that fails, falls back
+  to ``netsh.exe``, whose 0-100% quality is converted to an approximate
+  ``~`` value (English-language Windows only). Native cmd.exe/PowerShell
+  can't run this script directly.
 
 The running stats make a one-off dip easy to tell apart from a
 chronically weak spot -- point it at a laptop while walking around a
@@ -57,3 +57,21 @@ Usage
     ./check_wifi.sh        # Linux/Windows, no sudo needed
 
 Ctrl+C to stop.
+
+Windows
+-------
+
+Install `Git for Windows <https://git-scm.com/download/win>`_ and run the
+script from Git Bash. WSL and a Linux distribution are not needed. From
+PowerShell, use the full path, because plain ``bash`` starts WSL:
+
+.. code-block:: powershell
+
+    & "C:\Program Files\Git\bin\bash.exe" ./check_wifi.sh
+
+Location services are not needed. Only the ``netsh`` fallback (``~`` values)
+requires them, under Settings > Privacy & security > Location.
+
+With Location off, the signal value may only refresh when the computer
+rejoins the network. A value that never changes does not show that the link
+is stable.

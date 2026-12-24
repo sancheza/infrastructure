@@ -25,6 +25,34 @@ A collection of scripts and tools designed for network administration, performan
 
 ---
 
+## Using These Tools on Windows
+
+**You do not need WSL or a Linux distribution.** Install [Git for Windows](https://git-scm.com/download/win) and run the Bash script from **Git Bash**.
+
+| Tool | On Windows |
+|---|---|
+| `check_wifi.sh` | Git Bash: `./check_wifi.sh` |
+| `check_latency_win.ps1` | PowerShell: `.\check_latency_win.ps1` |
+| `check_latency.py` | Use `check_latency_win.ps1` instead |
+| `wifi_diag.py`, `network_scanner.py`, `monitor_smb.sh` | Not supported |
+
+To install Git for Windows and start the Wi-Fi monitor from PowerShell:
+
+```powershell
+winget install --id Git.Git -e
+& "C:\Program Files\Git\bin\bash.exe" ./check_wifi.sh
+```
+
+In PowerShell, plain `bash` starts WSL, not Git Bash, so use the full path.
+
+`check_wifi.sh` does not need Location services. If it shows `~` values and stays at `n/a (waiting for data...)`, it has fallen back to `netsh`, which does: turn on **Location services** and **Let desktop apps access your location** in Settings > Privacy & security > Location.
+
+**Readings can be stale on Windows.** With Location off, the signal value may only refresh when the computer rejoins the network. A value that never changes (`StdDev: 0.0`) does not show that the link is stable.
+
+**If you want WSL anyway:** use Debian (`wsl --install -d Debian`), a small and widely supported distribution. Clone the repository inside WSL, because a Windows checkout can have CRLF line endings that Linux Bash rejects. WSL does not give Linux tools direct access to the Wi-Fi adapter, so it does not make `wifi_diag.py` work.
+
+---
+
 ## Tool Details & Usage
 
 ### Network Discovery & Auditing
@@ -96,7 +124,7 @@ Why it's useful: gives Windows users the same latency/packet-loss visibility as 
 #### Wi-Fi Signal Monitor
 **File:** `check_wifi.sh`
 
-What it does: a live, in-place (non-scrolling) terminal dashboard of Wi-Fi RSSI. It samples the signal once per second, colors the current reading by quality (Excellent/Good/Fair/Poor/Bad), and keeps a running min/max/mean/median/std-dev over the whole session, plus a printed key explaining the thresholds. It auto-detects the platform: macOS reads real dBm via `wdutil` (needs `sudo`); Linux reads real dBm via `iw`/`iwconfig`, falling back to `nmcli`'s 0-100% quality (converted to an approximate dBm, marked with `~`) if neither is present; Windows (via WSL, Git Bash, MSYS2, or Cygwin) shells out to `netsh.exe`, which likewise only exposes a 0-100% quality and so is also approximate.
+What it does: a live, in-place (non-scrolling) terminal dashboard of Wi-Fi RSSI. It samples the signal once per second, colors the current reading by quality (Excellent/Good/Fair/Poor/Bad), and keeps a running min/max/mean/median/std-dev over the whole session, plus a printed key explaining the thresholds. It auto-detects the platform: macOS reads real dBm via `wdutil` (needs `sudo`); Linux reads real dBm via `iw`/`iwconfig`, falling back to `nmcli`'s 0-100% quality (converted to an approximate dBm, marked with `~`) if neither is present; Windows (via WSL, Git Bash, MSYS2, or Cygwin) reads real dBm from the Windows WLAN API through `powershell.exe`, falling back to `netsh.exe`'s approximate 0-100% quality.
 
 Why it's useful: the running stats make it easy to tell a one-off dip from a chronically weak spot — point it at a laptop while walking around a house or office to find dead zones, decide where to place an access point/mesh node, or verify a channel change or antenna adjustment actually helped (falling std-dev = more stable link).
 
@@ -308,7 +336,7 @@ pip install -r requirements.txt
 - **Nmap**: Required for `network_scanner.py`.
 - **macOS tools**: `wdutil`, `smbutil`, `airport` (all standard on macOS, used by `check_wifi.sh` and `monitor_smb.sh`).
 - **Linux Wi-Fi tools** (for `check_wifi.sh`): `iw` or `iwconfig` (wireless-tools) for real dBm, or `nmcli` (NetworkManager) as an approximate fallback.
-- **Windows** (for `check_wifi.sh` and `check_latency_win.ps1`): `netsh.exe` (built-in) reachable from WSL/Git Bash/MSYS2/Cygwin; PowerShell execution policy may need `RemoteSigned` for the latency script.
+- **Windows**: `powershell.exe` (built-in) for `check_wifi.sh` and `check_latency_win.ps1`; `netsh.exe` is the fallback for `check_wifi.sh`. PowerShell execution policy may need `RemoteSigned` for the latency script.
 
 ## License & Contributing
 

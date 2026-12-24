@@ -13,17 +13,17 @@
 #                 Falls back to `nmcli` (no sudo needed) if neither is
 #                 installed, which only reports a 0-100% signal quality;
 #                 that gets converted to an *approximate* dBm.
-#     - Windows : via Git Bash, MSYS2, Cygwin, or WSL, by shelling out to
-#                 `netsh.exe wlan show interfaces`. Native cmd.exe/PowerShell
-#                 cannot run this script directly - bash has to come from
-#                 one of those environments. Windows only exposes a 0-100%
-#                 signal quality (no true dBm), so the value shown is an
-#                 *approximate* conversion. Assumes an English-language
-#                 Windows install (parses the "Signal" label in netsh output).
+#     - Windows : via Git Bash, MSYS2, Cygwin, or WSL. A PowerShell helper
+#                 asks the Windows WLAN API for the signal alone, which gives
+#                 real dBm and does not need Location services. If the helper
+#                 cannot run, falls back to `netsh.exe`, which needs Location
+#                 services, an English-language Windows, and only reports a
+#                 0-100% quality (converted to an *approximate* dBm).
+#                 Native cmd.exe/PowerShell cannot run this script directly.
 #
-#   Approximate readings (Windows, and the Linux nmcli fallback) are marked
-#   with "~" next to the value, since they're derived from a 0-100% signal
-#   quality reading rather than a direct radio dBm measurement.
+#   Approximate readings (the netsh and nmcli fallbacks) are marked with "~"
+#   next to the value, since they're derived from a 0-100% signal quality
+#   reading rather than a direct radio dBm measurement.
 #
 #   Signal quality reference (RSSI is in dBm; values closer to 0 are better):
 #     Excellent : >= -50 dBm         - as strong as it gets
@@ -45,8 +45,8 @@
 # Requirements:
 #   - macOS (root) with wdutil, OR
 #   - Linux with iw, iwconfig, or nmcli, OR
-#   - Windows, run from WSL, Git Bash, MSYS2, or Cygwin, with netsh.exe
-#     reachable (either on PATH or at /mnt/c/Windows/System32/netsh.exe).
+#   - Windows, run from WSL, Git Bash, MSYS2, or Cygwin, with powershell.exe
+#     (or netsh.exe, the fallback) reachable.
 #
 # ==============================================================================
 
@@ -70,7 +70,7 @@ DESCRIPTION:
 PLATFORMS:
   - macOS:   requires root (sudo) via wdutil. Real dBm.
   - Linux:   via iw or iwconfig (real dBm), falling back to nmcli (approximate).
-  - Windows: via WSL, Git Bash, MSYS2, or Cygwin using netsh.exe (approximate).
+  - Windows: via WSL, Git Bash, MSYS2, or Cygwin using the WLAN API (real dBm).
 EOF
 }
 
@@ -109,6 +109,74 @@ WIFI_IFACE=""
 NETSH_BIN=""
 PLATFORM_LABEL=""
 SOURCE_IS_APPROX=0
+WIN_HELPER=0
+
+# PowerShell helper for Windows. Once a second it writes the RSSI of the first
+# connected Wi-Fi adapter (an empty line if there is none), and it exits when
+# the pipe it writes to closes. It queries only the RSSI (opcode 0x10000102),
+# which Windows allows without location access, unlike `netsh wlan show
+# interfaces`.
+read -r -d '' WLAN_PS <<'EOF'
+$ErrorActionPreference = 'Stop'
+$api = Add-Type -Name Wlan -Namespace Native -PassThru -MemberDefinition '
+[DllImport("wlanapi.dll")] public static extern int WlanOpenHandle(int version, IntPtr reserved, out int negotiated, out IntPtr handle);
+[DllImport("wlanapi.dll")] public static extern int WlanEnumInterfaces(IntPtr handle, IntPtr reserved, out IntPtr list);
+[DllImport("wlanapi.dll")] public static extern int WlanQueryInterface(IntPtr handle, byte[] guid, int opcode, IntPtr reserved, out int size, out IntPtr data, IntPtr type);
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int which);
+[DllImport("wlanapi.dll")] public static extern void WlanFreeMemory(IntPtr memory);
+'
+$m = [Runtime.InteropServices.Marshal]
+$version = 0
+$handle = [IntPtr]::Zero
+if ($api::WlanOpenHandle(2, [IntPtr]::Zero, [ref]$version, [ref]$handle) -ne 0) { exit 1 }
+# [Console]::Out ignores a closed pipe; a FileStream throws, which ends the loop.
+$stdout = New-Object Microsoft.Win32.SafeHandles.SafeFileHandle($api::GetStdHandle(-11), $false)
+$out = New-Object IO.StreamWriter((New-Object IO.FileStream($stdout, [IO.FileAccess]::Write)))
+$out.AutoFlush = $true
+while ($true) {
+    $rssi = ''
+    $list = [IntPtr]::Zero
+    if ($api::WlanEnumInterfaces($handle, [IntPtr]::Zero, [ref]$list) -eq 0) {
+        for ($i = 0; $i -lt $m::ReadInt32($list); $i++) {
+            # Each entry is 532 bytes: GUID (16), description (512), state (4).
+            $offset = 8 + 532 * $i
+            if ($m::ReadInt32($list, $offset + 528) -ne 1) { continue }
+            $guid = New-Object byte[] 16
+            $m::Copy([IntPtr]::Add($list, $offset), $guid, 0, 16)
+            $size = 0
+            $data = [IntPtr]::Zero
+            if ($api::WlanQueryInterface($handle, $guid, 0x10000102, [IntPtr]::Zero, [ref]$size, [ref]$data, [IntPtr]::Zero) -eq 0) {
+                $rssi = $m::ReadInt32($data)
+                $api::WlanFreeMemory($data)
+                break
+            }
+        }
+        $api::WlanFreeMemory($list)
+    }
+    $out.WriteLine($rssi)
+    Start-Sleep -Seconds 1
+}
+EOF
+
+# Prints the helper's newest reading, waiting for one if none is queued.
+# Fails if the helper has exited or has gone quiet.
+read_win_helper() {
+    local val newer
+    IFS= read -r -t 15 -u 3 val || return 1
+    while read -t 0 -u 3 && IFS= read -r -t 1 -u 3 newer; do
+        val=$newer
+    done
+    printf '%s' "${val%$'\r'}"
+}
+
+# Starts the helper with its output on fd 3, and waits for a first reading.
+start_win_helper() {
+    local ps_bin="powershell.exe"
+    command -v "$ps_bin" >/dev/null 2>&1 || ps_bin="/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+    command -v "$ps_bin" >/dev/null 2>&1 || return 1
+    exec 3< <("$ps_bin" -NoProfile -NonInteractive -Command "$WLAN_PS" </dev/null 2>/dev/null)
+    [[ -n "$(read_win_helper)" ]]
+}
 
 case "$PLATFORM" in
     macos)
@@ -149,20 +217,26 @@ case "$PLATFORM" in
         fi
         ;;
     wsl|windows)
-        if command -v netsh.exe >/dev/null 2>&1; then
-            NETSH_BIN="netsh.exe"
-        elif [[ -x /mnt/c/Windows/System32/netsh.exe ]]; then
-            NETSH_BIN="/mnt/c/Windows/System32/netsh.exe"
-        else
-            echo "Error: 'netsh.exe' not found. This script needs Windows' netsh to read Wi-Fi signal."
-            exit 1
-        fi
         if [[ "$PLATFORM" == "wsl" ]]; then
-            PLATFORM_LABEL="Windows via WSL (netsh, ~approx. from signal %)"
+            win_env="Windows via WSL"
         else
-            PLATFORM_LABEL="Windows via Git Bash/MSYS/Cygwin (netsh, ~approx. from signal %)"
+            win_env="Windows via Git Bash/MSYS/Cygwin"
         fi
-        SOURCE_IS_APPROX=1
+        if start_win_helper; then
+            WIN_HELPER=1
+            PLATFORM_LABEL="$win_env (WLAN API)"
+        else
+            if command -v netsh.exe >/dev/null 2>&1; then
+                NETSH_BIN="netsh.exe"
+            elif [[ -x /mnt/c/Windows/System32/netsh.exe ]]; then
+                NETSH_BIN="/mnt/c/Windows/System32/netsh.exe"
+            else
+                echo "Error: cannot read the signal with powershell.exe, and 'netsh.exe' was not found."
+                exit 1
+            fi
+            PLATFORM_LABEL="$win_env (netsh, ~approx. from signal %)"
+            SOURCE_IS_APPROX=1
+        fi
         ;;
     *)
         echo "Error: Unsupported platform ($(uname -s))."
@@ -262,8 +336,12 @@ get_rssi() {
             fi
             ;;
         wsl|windows)
-            pct=$("$NETSH_BIN" wlan show interfaces 2>/dev/null | grep -m1 -E 'Signal' | grep -oE '[0-9]+%' | tr -d '%')
-            [[ -n "$pct" ]] && val=$(( pct / 2 - 100 ))
+            if (( WIN_HELPER )); then
+                val=$(read_win_helper)
+            else
+                pct=$("$NETSH_BIN" wlan show interfaces 2>/dev/null | grep -m1 -E 'Signal' | grep -oE '[0-9]+%' | tr -d '%')
+                [[ -n "$pct" ]] && val=$(( pct / 2 - 100 ))
+            fi
             ;;
     esac
 
@@ -414,5 +492,8 @@ while true; do
     echo "$SEP_EQ"
     tput el
 
-    sleep 1
+    # The Windows helper paces the loop itself: each read waits for its next line.
+    if (( ! WIN_HELPER )) || [[ -z "$rssi" ]]; then
+        sleep 1
+    fi
 done
