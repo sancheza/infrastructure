@@ -109,6 +109,10 @@ def verdict(a: Dict[str, Any], b: Dict[str, Any],
             return True, (f"Try {p['ap']} on channel "
                           f"{p['suggested'].split()[0]}; see the Channel plan "
                           "tab.")
+    for p in entries:
+        if p.get("level") == "could":
+            return False, (f"Optional: you could try {p['ap']} on channel "
+                           f"{p['suggested'].split()[0]}; {p['why']}.")
     reasons = "; ".join(f"{p['ap']}: {p['why']}" for p in entries)
     return False, f"Leave it as it is. {reasons}." if reasons else (
         "Leave it unless you see problems.")
@@ -162,8 +166,8 @@ def channel_findings(aps: List[Dict[str, Any]],
         action = "See the channel suggestions."
         if plan is not None:
             change, action = verdict(a, b, plan)
-            severity = (INFO if not change else
-                        CRITICAL if severity == CRITICAL else WARNING)
+            # Crowding is a prediction, so it never ranks as Critical.
+            severity = WARNING if change else INFO
         found.append(finding(
             severity,
             f"{a['band']} GHz {kind} overlap: {a['ap']} and {b['ap']}",

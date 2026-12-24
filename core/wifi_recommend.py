@@ -48,23 +48,23 @@ def usable(neighbors: Sequence[Dict[str, Any]], own: Set[str],
     return [n for n in fresh if n.get("ssid") not in own], None
 
 
-def _no_reason_to_move(radio: Dict[str, Any]) -> Optional[str]:
-    """Says why a less crowded channel should not be tried; None to try it.
+def _measured(radio: Dict[str, Any]) -> Tuple[str, str]:
+    """Says whether a move is worth it, from what its devices lose.
 
-    A channel is only worth changing when several devices on the radio lose
-    data. One device losing data points to that device.
+    Returns:
+        `try` when a device is losing data, otherwise `could`, and why.
     """
     checked = [d for d in radio.get("devices") or []
                if d["loss_percent"] is not None]
     if not checked:
-        return "its devices cannot be checked"
+        return "could", "its devices cannot be checked"
     losing = sum(d["loss_percent"] >= LOSING_PERCENT for d in checked)
     if not losing:
-        return "no device that answers ping is losing data"
-    if losing < 2 or losing * 2 < len(checked):
-        return (f"only {losing} of {len(checked)} devices lose data, which "
-                "points to the device")
-    return None
+        return "could", "no device that answers ping is losing data"
+    if losing == 1 and len(checked) > 1:
+        return "try", (f"1 of {len(checked)} devices is losing data, so the "
+                       "cause may be that device")
+    return "try", f"{losing} of {len(checked)} devices are losing data"
 
 
 def _overlaps(band: str, mine: Tuple[int, int],
@@ -120,7 +120,9 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
         today: Date used to judge how old neighbor readings are.
 
     Returns:
-        `{ap, band, current, suggested, change, reason, data, why}` per radio. The
+        `{ap, band, current, suggested, change, level, reason, data, why}`,
+        where level is `try`, `could`, `keep` or `unknown`, and change is True
+        only for `try` per radio. The
         width is never changed.
     """
     today = today or datetime.date.today()
@@ -145,7 +147,7 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
             result.append({
                 "ap": r["ap"], "band": r["band"],
                 "current": f"{r['channel']} @ {r['width']}",
-                "suggested": "-", "change": False,
+                "suggested": "-", "change": False, "level": "unknown",
                 "reason": f"No suggestion: {why}.", "data": why,
                 "why": "nothing is known about what it hears"})
             continue
@@ -161,29 +163,21 @@ def recommend(aps: List[Dict[str, Any]], own: Set[str], allow_dfs: bool = False,
         best = min(scores, key=lambda o: (scores[o][0], o != current))
         if scores[current][0] - scores[best][0] < MARGIN:
             best = current
-        data = f"{len(r['heard'])} other network(s) heard"
-        why_not = _no_reason_to_move(r) if best != current else None
-        suggested = f"{best[0]} @ {best[1]}"
-        if why_not:
-            reason = (f"Channel {best[0]} looks less crowded, but {why_not}, "
-                      "so changing is not advised.")
-            suggested = "-" if "cannot be checked" in why_not else (
-                f"{current[0]} @ {current[1]}")
-            best = current
         r["planned"] = best
-        if why_not:
-            pass
-        elif best != current:
+        data = f"{len(r['heard'])} other network(s) heard"
+        if best != current:
+            level, why = _measured(r)
             reason = (f"Channel {best[0]}: {scores[best][1]}. Channel "
-                      f"{current[0]} now: {scores[current][1]}.")
+                      f"{current[0]} now: {scores[current][1]}. "
+                      f"{why[0].upper()}{why[1:]}.")
         else:
-            reason = (f"Keep channel {current[0]}: no other choice is clearly "
-                      f"better ({scores[current][1]}).")
+            level, why = "keep", "no other channel is clearly better"
+            reason = (f"Keep channel {current[0]}: {why} "
+                      f"({scores[current][1]}).")
         result.append({
             "ap": r["ap"], "band": r["band"],
             "current": f"{r['channel']} @ {r['width']}",
-            "suggested": suggested, "change": best != current,
-            "reason": reason, "data": data,
-            "why": why_not or ("another channel is less crowded" if best != current
-                               else "no other channel is clearly better")})
+            "suggested": f"{best[0]} @ {best[1]}", "change": level == "try",
+            "level": level, "reason": reason, "data": data,
+            "why": why})
     return result

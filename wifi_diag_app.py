@@ -35,7 +35,7 @@ GLOSSARY = {
     "Mode": "Fixed: the channel stays put. Auto: the access point may move it.",
     "Uses": "Channels covered at this width.",
     "Power": "Transmit power setting, percent of the maximum.",
-    "What to do": "Keep: leave the channel. Try channel N: several devices lose data and N is less crowded. Can't tell: nothing is known about this radio's surroundings. Highlight the row to see why.",
+    "What to do": "Try channel N: N is less crowded and devices are losing data. Could try N: less crowded, but no measured problem. Keep: nothing is clearly better. Can't tell: no neighbor list. Highlight the row to see why.",
     "Network": "Network name (SSID) the radio broadcasts.",
     "Stations": "Devices connected to this radio right now.",
     "Failed now": "Share of sent packets that failed in the last measurement. 10% or more is a warning. 'low traffic' means under 100 packets, too few to judge.",
@@ -99,10 +99,14 @@ def table_rows(report: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
             plan = suggested.get(
                 (ap["name"], r["band"], f"{r['channel']} @ {width or '?'}"))
             move = Text("Can't tell", style="dim")
-            if plan and plan["change"]:
+            level = plan["level"] if plan else "unknown"
+            if level == "try":
                 move = Text(f"Try channel {plan['suggested'].split()[0]}",
                             style="bold #ffaf00")
-            elif plan and plan["suggested"] != "-":
+            elif level == "could":
+                move = Text(f"Could try {plan['suggested'].split()[0]}",
+                            style="cyan")
+            elif level == "keep":
                 move = Text(f"Keep {r['channel']}", style="green")
             rows["channels"].append([
                 ap["name"], band, r["channel"], dash(width),

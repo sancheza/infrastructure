@@ -175,9 +175,9 @@ Then open the Findings tab and highlight a row to read its fix.
    * - Channel busy
      - 50%
      - 70%
-   * - Overlapping radios where a change is suggested
+   * - Overlapping radios where the plan says ``Try``
      - Yes
-     - They hear each other at 60% or more
+     -
    * - Signal -65 dBm or better, on a radio that is failing packets
      - Yes
      -
@@ -195,8 +195,21 @@ is information that says why to leave it.
 Channel suggestions
 ~~~~~~~~~~~~~~~~~~~
 
-A channel is suggested only when at least two devices, and at least half, on a
-radio lose data. Open the Channel plan tab and highlight a row to see why. Press ``n`` first to
+Open the Channel plan tab and highlight a row to see why.
+
+.. list-table::
+   :header-rows: 1
+
+   * - What to do
+     - Meaning
+   * - ``Try channel N``
+     - N is less crowded and a device is losing data
+   * - ``Could try N``
+     - N is less crowded; nothing measured is wrong
+   * - ``Keep``
+     - No other channel is clearly better
+   * - ``Can't tell``
+     - No list of nearby networks Press ``n`` first to
 have the ASUS access points scan for nearby networks; their devices may stall
 for a few seconds. The E3200 and Fios router list nearby networks on their
 settings page; lists older than 7 days are ignored. The tool never changes a

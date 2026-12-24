@@ -211,7 +211,7 @@ def test_overlap_advice_matches_the_channel_plan():
     assert "hear each other at 100%" in found["detail"]
     plan[0].update(change=True, suggested="1 @ 20")
     found = wifi_findings.channel_findings(aps, plan)[0]
-    assert found["severity"] == "Critical" and "channel 1;" in found["action"]
+    assert found["severity"] == "Warning" and "channel 1;" in found["action"]
 
 
 def test_moves_during_a_radio_restart_are_ignored():
@@ -364,13 +364,14 @@ def test_recommends_away_from_strong_neighbors():
     assert "2 strong" in plan["reason"]
 
 
-@pytest.mark.parametrize("losses,suggested", [
-    ((0.0, 0.0), "6 @ 20"), ((5.0, 0.0, 0.0), "6 @ 20"), ((), "-")])
-def test_no_move_unless_several_devices_lose(losses, suggested):
+@pytest.mark.parametrize("losses,level", [
+    ((0.0, 0.0), "could"), ((), "could"), ((5.0, 0.0, 0.0), "try")])
+def test_less_crowded_channel_is_offered_by_measured_need(losses, level):
     heard = [_heard_on(6, 100), _heard_on(4, 60)]
     plan = wifi_recommend.recommend(
         [_radio("a", 6, heard, losses)], set())[0]
-    assert (plan["suggested"], plan["change"]) == (suggested, False)
+    assert (plan["level"], plan["change"]) == (level, level == "try")
+    assert plan["suggested"] != "6 @ 20"
 
 
 def test_keeps_channel_without_a_clear_gain():

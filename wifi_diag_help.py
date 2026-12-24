@@ -59,8 +59,9 @@ the same lanes get in each other's way, including your neighbors'.
 | You see | It means |
 |---|---|
 | **Keep 11** | Leave it on channel 11 |
-| **Try channel 1** | Move to channel 1. Leave the width as it is |
-| **Can't tell** | Nothing is known about what that router hears |
+| **Try channel 1** | Channel 1 is less crowded and devices are losing data |
+| **Could try 1** | Less crowded, but nothing measured is wrong. Optional |
+| **Can't tell** | That router gives no list of nearby networks |
 
 ## Try one
 
@@ -68,8 +69,7 @@ the same lanes get in each other's way, including your neighbors'.
 2. Change **one** router's channel and save.
 3. Press **n** again, and later **s**, to see whether things improved.
 
-A channel is suggested only when **several devices** on a router lose data. If
-just one does, the problem is usually that device.
+If only one device on a router is losing data, the cause may be that device.
 
 A suggestion means **less crowding**. It does not promise fewer dropped
 packets. If nothing improves, you can change it back.
