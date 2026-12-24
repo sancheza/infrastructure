@@ -13,7 +13,7 @@ from textual.widgets import DataTable, Select
 import wifi_diag_app
 import wifi_diag_help
 from core import wifi_channel_store, wifi_channels, wifi_client
-from core import wifi_devices
+from core import wifi_crowding, wifi_devices
 from core import wifi_collect, wifi_findings
 from core import wifi_mediatek, wifi_netgear, wifi_recommend
 from core import wifi_reservations, wifi_spot
@@ -212,6 +212,25 @@ def test_overlap_advice_matches_the_channel_plan():
     plan[0].update(change=True, suggested="1 @ 20")
     found = wifi_findings.channel_findings(aps, plan)[0]
     assert found["severity"] == "Warning" and "channel 1;" in found["action"]
+
+
+def test_too_many_transmitters_in_one_spot():
+    def heard(ssid, channel, percent, address):
+        return {"ssid": ssid, "channel": channel, "signal_percent": percent,
+                "bssid": address}
+
+    near = [heard("home", 1, 100, "02:00:00:00:01:01"),
+            heard("home-IoT", 1, 100, "06:00:00:00:01:01"),
+            heard("home", 11, 90, "02:00:00:00:02:01"),
+            heard("hub", 6, 95, "02:00:00:00:03:01"),
+            heard("neighbor", 6, 99, "02:00:00:00:04:01"),
+            heard("home", 6, 20, "02:00:00:00:05:01")]
+    ap = {"name": "a", "radios": [
+        {"band": "2.4", "channel": 6, "width": 20, "neighbors": near}]}
+    found = wifi_crowding.crowding_findings(
+        [ap], {"home", "home-IoT"}, {"hub"})
+    assert "4 of yours, 3 channels" in found[0]["title"]
+    assert not wifi_crowding.crowding_findings([ap], {"home"}, set())
 
 
 def test_moves_during_a_radio_restart_are_ignored():

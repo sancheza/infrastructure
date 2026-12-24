@@ -54,6 +54,12 @@ the same lanes get in each other's way, including your neighbors'.
 2. Open the **Channel plan** tab.
 3. Look at the **What to do** column, and move to a line to read **why**.
 
+## "Too many transmitters"
+
+There are only three 2.4 GHz channels that do not overlap (1, 6 and 11). If
+more of your own routers and hubs than that are within strong reach of one spot,
+turn 2.4 GHz off on one of them. Changing channels cannot fix it.
+
 ## What "What to do" shows
 
 | You see | It means |

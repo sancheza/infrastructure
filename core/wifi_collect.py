@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Set
 
 from core import wifi_channel_store
 from core import wifi_client
+from core import wifi_crowding
 from core import wifi_devices
 from core import wifi_findings
 from core import wifi_mediatek
@@ -280,6 +281,9 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
             ap["mac"] = wifi_client.normalize_mac(arp[ap["host"]])
     suggestions = wifi_recommend.recommend(
         aps, own_networks(config, aps), bool(config.get("allow_dfs")))
+    findings += wifi_crowding.crowding_findings(
+        aps, own_networks(config, aps), set(config.get("my_hubs", [])),
+        bool(config.get("allow_dfs")))
     findings += wifi_findings.channel_findings(aps, suggestions)
     findings += wifi_findings.duplicate_findings(aps)
     findings += wifi_findings.radio_findings(aps)

@@ -195,6 +195,10 @@ is information that says why to leave it.
 Channel suggestions
 ~~~~~~~~~~~~~~~~~~~
 
+A warning says when more of your own transmitters are within strong reach of one
+spot than there are channels: 3 on 2.4 GHz, 2 on 5 GHz at 80 MHz (6 with
+``allow_dfs``, or when one of your radios already uses a radar-checked channel). Name camera and sensor hubs in ``my_hubs``.
+
 Open the Channel plan tab and highlight a row to see why.
 
 .. list-table::
