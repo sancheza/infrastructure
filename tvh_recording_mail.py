@@ -5,8 +5,9 @@ Sends a "Recording failed" email for one Tvheadend log line. tvh_kuma_monitor.sh
 runs it, so a failed recording is reported by email instead of marking
 Tvheadend down.
 
-The settings file holds SMTP_USERNAME and SMTP_APP_PASSWORD (a Gmail app
-password) and optionally MAIL_TO, SMTP_HOST and SMTP_PORT.
+The settings file uses the hosting standard's key names: SMTP_USERNAME and
+SMTP_APP_PASSWORD (a Gmail app password), and optionally SMTP_HOST, SMTP_PORT
+(STARTTLS, default 587), SMTP_FROM and MAIL_TO.
 
 Usage:
     tvh_recording_mail.py --check
@@ -19,6 +20,7 @@ from email.message import EmailMessage
 from pathlib import Path
 import re
 import smtplib
+import ssl
 import subprocess
 import sys
 from typing import Dict, Optional, Sequence
@@ -45,7 +47,9 @@ def read_settings(path: Path) -> Optional[Dict[str, str]]:
         key, separator, value = line.strip().removeprefix("export ").partition("=")
         if separator and not key.startswith("#"):
             values[key.strip()] = value.strip().strip("'\"")
-    if not values.get("SMTP_USERNAME") or not values.get("SMTP_APP_PASSWORD"):
+    # Google shows an app password in groups of four; the spaces are not part of it.
+    values["SMTP_APP_PASSWORD"] = "".join(values.get("SMTP_APP_PASSWORD", "").split())
+    if not values.get("SMTP_USERNAME") or not values["SMTP_APP_PASSWORD"]:
         return None
     return values
 
@@ -95,22 +99,23 @@ def build_message(line: str, log: str, settings: Dict[str, str]) -> EmailMessage
     show = "%s (%s)" % (title, channel) if channel else title
     message = EmailMessage()
     message["Subject"] = "Recording failed: %s: %s" % (show, reason)
-    message["From"] = settings["SMTP_USERNAME"]
+    message["From"] = settings.get("SMTP_FROM") or settings["SMTP_USERNAME"]
     message["To"] = settings.get("MAIL_TO") or settings["SMTP_USERNAME"]
     message.set_content("Tvheadend could not record %s.\n\nReason: %s\n\nLog line: %s\n" % (show, reason, line))
     return message
 
 
 def send(message: EmailMessage, settings: Dict[str, str]) -> None:
-    """Sends the message over SMTP with TLS.
+    """Sends the message over SMTP with STARTTLS.
 
     Args:
         message: Email to send.
         settings: Mail settings.
     """
     host = settings.get("SMTP_HOST") or "smtp.gmail.com"
-    port = int(settings.get("SMTP_PORT") or 465)
-    with smtplib.SMTP_SSL(host, port, timeout=TIMEOUT_SECONDS) as server:
+    port = int(settings.get("SMTP_PORT") or 587)
+    with smtplib.SMTP(host, port, timeout=TIMEOUT_SECONDS) as server:
+        server.starttls(context=ssl.create_default_context())
         server.login(settings["SMTP_USERNAME"], settings["SMTP_APP_PASSWORD"])
         server.send_message(message)
 
@@ -136,6 +141,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     settings = read_settings(args.env_file)
     if settings is None:
+        print("WARNING  email not sent: SMTP_USERNAME or SMTP_APP_PASSWORD is not set in %s" % args.env_file)
         return 1
     if args.check:
         return 0
