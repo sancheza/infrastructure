@@ -1,6 +1,6 @@
 """Tests for the failed-recording email and how tvh_kuma_monitor.sh uses it.
 
-No test opens an SMTP connection: the send function is replaced, and SMTP_SSL
+No test opens an SMTP connection: the send function is replaced, and SMTP
 raises if anything reaches it.
 
 Usage:
@@ -27,14 +27,14 @@ def no_smtp(monkeypatch):
     """Fails a test that tries to open a real SMTP connection."""
     def refuse(*args, **kwargs):
         raise AssertionError("a test tried to send real mail")
-    monkeypatch.setattr(smtplib, "SMTP_SSL", refuse)
+    monkeypatch.setattr(smtplib, "SMTP", refuse)
 
 
 @pytest.fixture()
 def env_file(tmp_path):
     """A complete settings file with placeholder values."""
     path = tmp_path / "mail.env"
-    path.write_text("SMTP_USERNAME=sender\nSMTP_APP_PASSWORD=not-real\n")
+    path.write_text("SMTP_USERNAME=sender\nSMTP_PASSWORD=not-real\n")
     return path
 
 
@@ -42,6 +42,14 @@ def test_message_names_show_channel_and_reason(env_file):
     message = mail.build_message(LINE, LOG, mail.read_settings(env_file))
     assert message["Subject"] == "Recording failed: Show (ROAR): No assigned adapters"
     assert message["To"] == "sender"
+
+
+def test_only_standard_names_count_and_spaces_are_dropped(tmp_path):
+    path = tmp_path / "mail.env"
+    path.write_text("SMTP_USERNAME=sender\nSMTP_PASSWORD=aaaa bbbb cccc dddd\n")
+    assert mail.read_settings(path)["SMTP_PASSWORD"] == "aaaabbbbccccdddd"
+    path.write_text("SMTP_USERNAME=sender\nSMTP_APP_PASSWORD=aaaa\n")
+    assert mail.read_settings(path) is None
 
 
 def test_check_fails_without_settings(tmp_path):

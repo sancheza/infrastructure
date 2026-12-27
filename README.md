@@ -238,7 +238,7 @@ Why it's useful: turns "check or reserve the next free IP for this new device" i
 
 What it does: runs as a systemd service that (1) tails `journalctl` for the `tvheadend` syslog identifier in real time, filtering out routine noise (`spawn:`/`frame=` lines); (2) on any remaining error/warning/critical log line, strips it down to a clean message and pushes a "down" status plus that message to an Uptime Kuma push monitor, then auto-clears back to "up" after 55 seconds (long enough for Kuma to register the down event, short enough to self-heal without manual intervention); and (3) in parallel, sends an "up" heartbeat every 50 seconds whenever no error is currently active, so Kuma's push monitor (which expects a heartbeat at least every 60s) never times out and flags the host itself as unreachable.
 
-A failed recording is emailed as `Recording failed: <show> (<channel>): <reason>` and leaves the monitor up. This needs `SMTP_USERNAME` and `SMTP_APP_PASSWORD` in `/usr/local/bin/.env` (mode 0600), without spaces in the values; without it, or when sending fails, the failure is pushed as down.
+A failed recording is emailed as `Recording failed: <show> (<channel>): <reason>` and leaves the monitor up. This needs `SMTP_USERNAME` and `SMTP_PASSWORD` in `/usr/local/bin/.env` (mode 0600), without spaces in the values; without it, or when sending fails, the failure is pushed as down.
 
 Why it's useful: Tvheadend can fail quietly (a tuner drops, a muxer crashes) with nothing but a log line to show for it. This turns that log line into an actual alert in Uptime Kuma (and whatever notification channels Kuma is wired to — Slack, email, push, etc.) without needing to poll or watch logs manually.
 
