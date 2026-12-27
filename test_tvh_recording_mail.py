@@ -34,7 +34,7 @@ def no_smtp(monkeypatch):
 def env_file(tmp_path):
     """A complete settings file with placeholder values."""
     path = tmp_path / "mail.env"
-    path.write_text("SMTP_USERNAME=sender\nSMTP_APP_PASSWORD=not-real\n")
+    path.write_text("SMTP_USERNAME=sender\nSMTP_PASSWORD=not-real\n")
     return path
 
 
@@ -46,9 +46,9 @@ def test_message_names_show_channel_and_reason(env_file):
 
 def test_only_standard_names_count_and_spaces_are_dropped(tmp_path):
     path = tmp_path / "mail.env"
-    path.write_text("SMTP_USERNAME=sender\nSMTP_APP_PASSWORD=aaaa bbbb cccc dddd\n")
-    assert mail.read_settings(path)["SMTP_APP_PASSWORD"] == "aaaabbbbccccdddd"
-    path.write_text("SMTP_USERNAME=sender\nSMTP_PASS=aaaa\n")
+    path.write_text("SMTP_USERNAME=sender\nSMTP_PASSWORD=aaaa bbbb cccc dddd\n")
+    assert mail.read_settings(path)["SMTP_PASSWORD"] == "aaaabbbbccccdddd"
+    path.write_text("SMTP_USERNAME=sender\nSMTP_APP_PASSWORD=aaaa\n")
     assert mail.read_settings(path) is None
 
 

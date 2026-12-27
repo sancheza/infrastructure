@@ -6,7 +6,7 @@ runs it, so a failed recording is reported by email instead of marking
 Tvheadend down.
 
 The settings file uses the hosting standard's key names: SMTP_USERNAME and
-SMTP_APP_PASSWORD (a Gmail app password), and optionally SMTP_HOST, SMTP_PORT
+SMTP_PASSWORD (a Gmail app password), and optionally SMTP_HOST, SMTP_PORT
 (STARTTLS, default 587), SMTP_FROM and MAIL_TO.
 
 Usage:
@@ -48,8 +48,8 @@ def read_settings(path: Path) -> Optional[Dict[str, str]]:
         if separator and not key.startswith("#"):
             values[key.strip()] = value.strip().strip("'\"")
     # Google shows an app password in groups of four; the spaces are not part of it.
-    values["SMTP_APP_PASSWORD"] = "".join(values.get("SMTP_APP_PASSWORD", "").split())
-    if not values.get("SMTP_USERNAME") or not values["SMTP_APP_PASSWORD"]:
+    values["SMTP_PASSWORD"] = "".join(values.get("SMTP_PASSWORD", "").split())
+    if not values.get("SMTP_USERNAME") or not values["SMTP_PASSWORD"]:
         return None
     return values
 
@@ -116,7 +116,7 @@ def send(message: EmailMessage, settings: Dict[str, str]) -> None:
     port = int(settings.get("SMTP_PORT") or 587)
     with smtplib.SMTP(host, port, timeout=TIMEOUT_SECONDS) as server:
         server.starttls(context=ssl.create_default_context())
-        server.login(settings["SMTP_USERNAME"], settings["SMTP_APP_PASSWORD"])
+        server.login(settings["SMTP_USERNAME"], settings["SMTP_PASSWORD"])
         server.send_message(message)
 
 
@@ -141,7 +141,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     settings = read_settings(args.env_file)
     if settings is None:
-        print("WARNING  email not sent: SMTP_USERNAME or SMTP_APP_PASSWORD is not set in %s" % args.env_file)
+        print("WARNING  email not sent: SMTP_USERNAME or SMTP_PASSWORD is not set in %s" % args.env_file)
         return 1
     if args.check:
         return 0
