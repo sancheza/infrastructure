@@ -65,7 +65,7 @@ DESCRIPTION:
   switch port CRC corruption counters, and Wi-Fi radio status on ASUS
   RT-AX1800S access points. Reports health status to an Uptime Kuma Push URL.
 
-USAGE:
+Usage:
   $SCRIPT_NAME [OPTIONS]
 
 OPTIONS:
