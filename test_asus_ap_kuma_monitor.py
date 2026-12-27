@@ -20,7 +20,7 @@ SCRIPT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "asus_ap_
 
 
 SETTINGS = ["--ssid-24", "ExampleNet", "--ssid-5", "ExampleNet5"]
-CONFIG_KEYS = ["KUMA_URL", "ASUS_AP_LIST", "ASUS_AP_SSID_24", "ASUS_AP_SSID_5", "ASUS_AP_SSH_USER"]
+CONFIG_KEYS = ["KUMA_URL", "ASUS_AP_LIST", "ASUS_AP_SSID_24", "ASUS_AP_SSID_5", "ASUS_AP_SKIP_SSID", "ASUS_AP_SSH_USER"]
 
 
 @pytest.fixture
@@ -73,11 +73,11 @@ def test_version_flag():
     """Verify that -v and --version print version information and exit 0."""
     res_short = run_script("-v")
     assert res_short.returncode == 0
-    assert "asus_ap_kuma_monitor.sh version 1.4.0" in res_short.stdout
+    assert "asus_ap_kuma_monitor.sh version 1.5.0" in res_short.stdout
 
     res_long = run_script("--version")
     assert res_long.returncode == 0
-    assert "1.4.0" in res_long.stdout
+    assert "1.5.0" in res_long.stdout
 
 
 def test_invalid_argument():
@@ -215,6 +215,26 @@ def test_missing_ssid_fails_check(tmp_path, empty_env):
                      "--dry-run", env=env)
     assert res.returncode == 1
     assert "5 GHz SSID 'ExampleNet5' not broadcasting" in res.stderr
+
+
+def test_skip_ssid_turns_off_one_band_on_one_ap(tmp_path, empty_env):
+    """Only the named AP and band are skipped; the same gap elsewhere still fails."""
+    env = _fake_ssh(tmp_path, ["ExampleNet5"])
+    base = ["--env-file", empty_env, *SETTINGS, "--dry-run", "--skip-ssid", "127.0.0.1:2.4"]
+    res = run_script(*base, "--aps", "127.0.0.1:2", env=env)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "2.4 GHz SSID check turned off" in res.stdout
+    res = run_script(*base, "--aps", "127.0.0.1:2,127.0.0.2:2", env=env)
+    assert res.returncode == 1
+    assert "AP 127.0.0.2: 2.4 GHz SSID 'ExampleNet' not broadcasting" in res.stderr
+
+
+def test_invalid_skip_ssid_rejected(empty_env):
+    """A band other than 2.4 or 5 is an error."""
+    res = run_script("--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:2",
+                     "--skip-ssid", "127.0.0.1:6", "--dry-run")
+    assert res.returncode == 1
+    assert "Invalid --skip-ssid entry" in res.stderr
 
 
 def test_option_overrides_environment_and_env_file(tmp_path):
