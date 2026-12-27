@@ -25,7 +25,7 @@
 set -euo pipefail
 
 SCRIPT_NAME="asus_ap_kuma_monitor.sh"
-VERSION="1.4.0"
+VERSION="1.5.0"
 
 # Default Configuration
 DEFAULT_SSH_USER="admin"
@@ -65,7 +65,7 @@ DESCRIPTION:
   switch port CRC corruption counters, and Wi-Fi radio status on ASUS
   RT-AX1800S access points. Reports health status to an Uptime Kuma Push URL.
 
-USAGE:
+Usage:
   $SCRIPT_NAME [OPTIONS]
 
 OPTIONS:
@@ -81,6 +81,9 @@ OPTIONS:
                             (.env: ASUS_AP_SSID_24). Required.
       --ssid-5 <NAME>       5 GHz SSID expected on every AP
                             (.env: ASUS_AP_SSID_5). Required.
+      --skip-ssid <IP:BAND,...>
+                            Do not check the SSID of BAND (2.4 or 5) on that AP
+                            (.env: ASUS_AP_SKIP_SSID). Other checks still run.
   -u, --user <USER>         SSH username (.env: ASUS_AP_SSH_USER; Default: $DEFAULT_SSH_USER).
   -i, --identity <KEY>      SSH private key path (Default: auto-detect).
   -c, --crc-threshold <NUM> Maximum allowed CRC error delta between runs (Default: $DEFAULT_CRC_THRESHOLD).
@@ -114,6 +117,7 @@ KUMA_URL="${KUMA_URL:-}"
 ASUS_AP_LIST="${ASUS_AP_LIST:-}"
 ASUS_AP_SSID_24="${ASUS_AP_SSID_24:-}"
 ASUS_AP_SSID_5="${ASUS_AP_SSID_5:-}"
+ASUS_AP_SKIP_SSID="${ASUS_AP_SKIP_SSID:-}"
 ASUS_AP_SSH_USER="${ASUS_AP_SSH_USER:-}"
 ASUS_AP_SSH_RETRIES="${ASUS_AP_SSH_RETRIES:-}"
 ASUS_AP_SSH_BACKOFF="${ASUS_AP_SSH_BACKOFF:-}"
@@ -154,6 +158,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --ssid-5)
             ASUS_AP_SSID_5="$2"
+            shift 2
+            ;;
+        --skip-ssid)
+            ASUS_AP_SKIP_SSID="$2"
             shift 2
             ;;
         -u|--user)
@@ -232,7 +240,7 @@ load_env_file() {
             value="${BASH_REMATCH[1]}"
         fi
         case "$key" in
-            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD|ASUS_AP_MAX_RUNTIME)
+            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SKIP_SSID|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD|ASUS_AP_MAX_RUNTIME)
                 if [[ -z "${!key}" ]]; then
                     printf -v "$key" '%s' "$value"
                 fi
@@ -257,6 +265,7 @@ else
 fi
 
 APS="$ASUS_AP_LIST"
+SKIP_SSID="$ASUS_AP_SKIP_SSID"
 SSID_24="$ASUS_AP_SSID_24"
 SSID_5="$ASUS_AP_SSID_5"
 SSH_USER="${ASUS_AP_SSH_USER:-$DEFAULT_SSH_USER}"
@@ -289,6 +298,19 @@ if [[ ${#missing[@]} -gt 0 ]]; then
     echo "Set them in a .env file (see .env.example) or pass the options. Try '$SCRIPT_NAME --help'." >&2
     exit 1
 fi
+
+IFS="," read -ra SKIP_ARRAY <<< "$SKIP_SSID"
+for skip_entry in ${SKIP_ARRAY[@]+"${SKIP_ARRAY[@]}"}; do
+    if [[ ! "$skip_entry" =~ ^[^:]+:(2\.4|5)$ ]]; then
+        log_error "Invalid --skip-ssid entry: ${skip_entry} (expected IP:2.4 or IP:5)"
+        exit 1
+    fi
+done
+
+# True when the SSID check of band $2 is turned off for AP $1.
+ssid_skipped() {
+    [[ ",${SKIP_SSID}," == *",$1:$2,"* ]]
+}
 
 # Detect SSH key if not explicitly provided
 if [[ -z "$SSH_KEY" ]]; then
@@ -456,7 +478,9 @@ for ap_entry in "${AP_ARRAY[@]}"; do
     fi
 
     # 4. Check Wi-Fi SSID Presence
-    if ! grep -qF "ESSID:\"${SSID_24}\"" <<< "$raw_output"; then
+    if ssid_skipped "$ap_ip" 2.4; then
+        log_info "AP ${ap_ip}: 2.4 GHz SSID check turned off."
+    elif ! grep -qF "ESSID:\"${SSID_24}\"" <<< "$raw_output"; then
         log_error "AP ${ap_ip}: 2.4 GHz SSID '${SSID_24}' not broadcasting."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSID_2.4GHz_Down"
@@ -464,7 +488,9 @@ for ap_entry in "${AP_ARRAY[@]}"; do
         log_info "AP ${ap_ip}: 2.4 GHz SSID '${SSID_24}' broadcasting."
     fi
 
-    if ! grep -qF "ESSID:\"${SSID_5}\"" <<< "$raw_output"; then
+    if ssid_skipped "$ap_ip" 5; then
+        log_info "AP ${ap_ip}: 5 GHz SSID check turned off."
+    elif ! grep -qF "ESSID:\"${SSID_5}\"" <<< "$raw_output"; then
         log_error "AP ${ap_ip}: 5 GHz SSID '${SSID_5}' not broadcasting."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSID_5GHz_Down"

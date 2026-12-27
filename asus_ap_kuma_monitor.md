@@ -48,6 +48,7 @@ The script has no built-in access point list or SSIDs. Each value comes from a c
 | 5 GHz SSID | `ASUS_AP_SSID_5` | `--ssid-5` | Yes | None |
 | Uptime Kuma push URL | `KUMA_URL` | `-k, --kuma-url` | For live runs | None |
 | SSH user | `ASUS_AP_SSH_USER` | `-u, --user` | No | `admin` |
+| SSID checks to turn off (`IP:2.4` or `IP:5`, comma-separated) | `ASUS_AP_SKIP_SSID` | `--skip-ssid` | No | None |
 
 **Precedence:** command-line option, then environment variable, then `.env` file.
 
@@ -141,6 +142,7 @@ asus_ap_kuma_monitor.sh [OPTIONS]
 | `-a, --aps` | `<IP:PORT,...>` | Comma-separated list of `AP_IP:BACKHAUL_PORT` | `ASUS_AP_LIST` |
 | `--ssid-24` | `<NAME>` | 2.4 GHz SSID expected on every access point | `ASUS_AP_SSID_24` |
 | `--ssid-5` | `<NAME>` | 5 GHz SSID expected on every access point | `ASUS_AP_SSID_5` |
+| `--skip-ssid` | `<IP:BAND,...>` | Do not check the SSID of one band on one access point | `ASUS_AP_SKIP_SSID` |
 | `-u, --user` | `<USER>` | SSH username for access points | `ASUS_AP_SSH_USER`, else `admin` |
 | `-i, --identity` | `<KEY>` | SSH private key file path | Auto-detect (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`) |
 | `-c, --crc-threshold` | `<NUM>` | Maximum allowed CRC error delta between runs | `10` |
