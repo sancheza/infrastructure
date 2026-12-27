@@ -24,7 +24,7 @@ import sys
 from typing import Dict, Optional, Sequence
 
 VERSION = "1.0.0"
-DEFAULT_ENV_FILE = Path("/etc/tvheadend-mail.env")
+DEFAULT_ENV_FILE = Path("/usr/local/bin/.env")  # also holds the monitor's KUMA_URL
 FAILURE = re.compile(r'Recording unable to start: "(?P<title>.*)": (?P<reason>.*)$')
 TIMEOUT_SECONDS = 30
 
@@ -42,7 +42,7 @@ def read_settings(path: Path) -> Optional[Dict[str, str]]:
         return None
     values: Dict[str, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
-        key, separator, value = line.strip().partition("=")
+        key, separator, value = line.strip().removeprefix("export ").partition("=")
         if separator and not key.startswith("#"):
             values[key.strip()] = value.strip().strip("'\"")
     if not values.get("SMTP_USERNAME") or not values.get("SMTP_APP_PASSWORD"):
