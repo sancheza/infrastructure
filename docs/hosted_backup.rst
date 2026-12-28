@@ -8,13 +8,13 @@ Hosted App Backup
 ``hosted-backup --help`` covers everyday use: common tasks, the manifest, the
 credentials file, file locations, exit status, and the common errors. This page
 adds the procedures: installing, adding an app, restoring, recovering a lost
-host, rotating credentials, and troubleshooting. The design behind it is in
+host, rotating credentials, and troubleshooting. The current backup rules are in
 ``~/dev/docs/hosting-standard.md``, section 9.
 
 .. note::
 
-   Status: not installed on any host. Proxmox Backup Server backs up every guest
-   nightly. The tool stays in the repository to restore existing restic snapshots.
+   Status: retired and disabled on every host. Proxmox Backup Server replaced
+   it. The tool stays in the repository to restore existing restic snapshots.
 
 1. Overview
 -----------
@@ -66,63 +66,12 @@ runs never overlap.
    * - Data classes
      - A (irreplaceable) and B (configuration) are backed up; C (re-creatable) is not
 
-2. Install on a host
---------------------
+2. Install for a restore
+------------------------
 
-**Starting Host & Directory:** the machine that runs Ansible, ``~/dev/iac``.
-
-The ``hosted_backup`` role installs restic, the script, and the four systemd
-units. It enables the timers once the credentials file exists.
-
-.. code-block:: bash
-
-    export HOSTED_BACKUP_SRC_DIR=~/dev/infrastructure
-    ansible-playbook -i <host>, -u root playbook.yml
-
-``playbook.yml`` contains:
-
-.. code-block:: yaml
-
-    - hosts: all
-      gather_facts: false
-      roles:
-        - role: ../../ansible/roles/hosted_backup
-
-Expected output (last lines):
-
-.. code-block:: text
-
-    TASK [... : Confirm the installed version] ****
-    ok: [<host>]
-    TASK [... : Show the installed version] ****
-    ok: [<host>] => { "msg": "hosted-backup 1.0.0" }
-    PLAY RECAP ****
-    <host> : ok=12 changed=6 failed=0
-
-Running the role again changes nothing except a file that has changed in the
-source directory.
-
-To have the role write the credentials file, pass the values as a dictionary
-from a file that is not in a repository:
-
-.. code-block:: bash
-
-    ansible-playbook -i <host>, -u root playbook.yml -e @/path/to/secret-vars.json
-
-.. code-block:: json
-
-    {"hosted_backup_credentials": {"S3_ENDPOINT": "http://minio:9000", "S3_BUCKET": "backups",
-     "AWS_ACCESS_KEY_ID": "backup", "AWS_SECRET_ACCESS_KEY": "...", "RESTIC_PASSWORD": "..."}}
-
-The role hides these values from its output and writes the file with mode 600.
-
-.. note::
-
-   Installing by hand: install the ``restic`` package, copy ``hosted_backup.py``
-   to ``/usr/local/bin/hosted-backup`` (mode 755), copy the four units to
-   ``/etc/systemd/system``, run ``systemctl daemon-reload``, create the
-   credentials file (section 3), then
-   ``systemctl enable --now hosted-backup.timer hosted-backup-maintenance.timer``.
+Install the ``restic`` package, copy ``hosted_backup.py`` to
+``/usr/local/bin/hosted-backup`` (mode 755), and create the credentials file
+(section 3). Leave the timers disabled.
 
 3. The credentials file
 -----------------------
@@ -242,7 +191,7 @@ copy it to ``/opt/<app>/backup.toml`` with the compose file.
 
 Every host uses the same MinIO account, ``backup``, which can reach only the
 ``backups`` bucket. The account, its policy, and the bucket are created once
-(``~/dev/docs/hosting-standard.md``, section 9.6.2). A new host needs only the
+(``git -C ~/dev/docs show a642671:hosting-standard.md``, section 9.6.2). A new host needs only the
 key in its credentials file (section 3): ``AWS_ACCESS_KEY_ID=backup`` and the
 shared secret, plus its own ``RESTIC_PASSWORD``. The repository path still
 includes the host name, so each host's repositories stay separate.
@@ -436,7 +385,7 @@ password manager.
 
 Every host stops working until its key is replaced, so change them together:
 replace ``AWS_SECRET_ACCESS_KEY`` in ``/etc/hosted-backup/backup.env`` on each
-host (or run the Ansible role with the new value), then run
+host, then run
 ``hosted-backup run --dry-run`` on each. Expected last line:
 ``app=<app> dry-run ok``.
 
@@ -478,7 +427,7 @@ password manager, and repeat for each app on the host.
      - Create it (section 3), or pass ``--creds``
    * - ``cannot open the repository: ... Access Denied``
      - The key or policy does not allow this bucket, or the key was removed
-     - Check that ``AWS_ACCESS_KEY_ID`` is ``backup`` and the policy is attached (hosting standard, section 9.6.2)
+     - Check that ``AWS_ACCESS_KEY_ID`` is ``backup`` and the policy is attached (``git -C ~/dev/docs show a642671:hosting-standard.md``, section 9.6.2)
    * - ``... signature we calculated does not match``
      - Wrong ``AWS_SECRET_ACCESS_KEY``
      - Correct the secret (section 8.1)
@@ -487,7 +436,7 @@ password manager, and repeat for each app on the host.
      - Check ``S3_ENDPOINT`` and the MinIO container
    * - ``restic init failed ... BucketExists: Access Denied``
      - The policy lacks ``s3:ListBucket`` on the bucket
-     - Use the policy in the hosting standard, section 9.6.2
+     - Use the policy in ``git -C ~/dev/docs show a642671:hosting-standard.md``, section 9.6.2
    * - ``another hosted-backup run is in progress``
      - A run holds the lock
      - Wait. If none is running, check ``/run/hosted-backup.lock`` and the journal.
@@ -517,7 +466,7 @@ password manager, and repeat for each app on the host.
      - Use an empty directory
    * - ``restic not found``
      - restic is not installed
-     - ``apt install restic`` or run the Ansible role
+     - ``apt install restic`` (section 2)
 
 10. Reference
 -------------
@@ -550,7 +499,6 @@ Global options come before the command.
 Exit status: ``0`` success, ``1`` failure (message on stderr), ``2`` usage
 error.
 
-Tests: ``pytest test_hosted_backup.py`` (a fake ``restic`` records the calls;
+Tests: ``pytest tests/test_hosted_backup.py`` (a fake ``restic`` records the calls;
 no network). Related: ``~/dev/docs/adr/0016-container-hosting.md``,
-``~/dev/docs/hosting-standard.md``, and the Ansible role
-``~/dev/iac/ansible/roles/hosted_backup``.
+``~/dev/docs/hosting-standard.md``.

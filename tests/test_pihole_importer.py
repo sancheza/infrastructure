@@ -5,7 +5,7 @@ Covers: MAC-change DHCP replacement, UI-added DNS record preservation,
 multiple DNS aliases sharing one IP, conflict-resolution scoping,
 unparseable-entry warnings, and TOML integrity validation.
 
-Run with: pytest test_pihole_importer.py
+Run with: pytest tests/test_pihole_importer.py
 """
 
 import os
@@ -14,7 +14,7 @@ import sys
 import pytest
 import toml
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pihole_importer as pi
 

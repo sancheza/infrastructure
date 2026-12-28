@@ -7,8 +7,8 @@ Validates text truncation, port color coding, IP sorting, CSV export,
 metadata integrity, and command-line argument parsing.
 
 Usage:
-    pytest test_network_scanner.py
-    python3 test_network_scanner.py [-v] [-h]
+    pytest tests/test_network_scanner.py
+    python3 tests/test_network_scanner.py [-v] [-h]
 """
 
 import argparse
@@ -21,7 +21,7 @@ import sys
 import pytest
 from rich.console import Console
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import network_scanner as ns
 
@@ -287,7 +287,7 @@ def test_arp_scan_is_paced_and_skips_own_address(monkeypatch):
 
 def test_script_dependencies_are_in_requirements():
     """Every package the script declares is also in requirements.txt."""
-    root = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "network_scanner.py"), encoding="utf-8") as f:
         line = next(l for l in f if l.startswith("# dependencies = "))
     with open(os.path.join(root, "requirements.txt"), encoding="utf-8") as f:
@@ -298,7 +298,7 @@ def test_script_dependencies_are_in_requirements():
 @pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
 def test_version_runs_by_its_own_command(tmp_path):
     """The script starts from another directory with no activated environment."""
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "network_scanner.py")
+    script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "network_scanner.py")
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     result = subprocess.run(
         [script, "--version"], cwd=tmp_path, env=env, capture_output=True, text=True

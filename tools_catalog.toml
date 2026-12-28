@@ -82,7 +82,7 @@ commands = [
   "./wifi_ap_survey.py --json",
 ]
 requires = ["VERIZON_PASSWORD / NETGEAR_PASSWORD in .env", "ASUS SSH key"]
-related = ["wifi-ap-survey", "test_wifi_ap_survey.py"]
+related = ["wifi-ap-survey", "tests/test_wifi_ap_survey.py"]
 
 [[tool]]
 id = "wifi_diag"
@@ -189,7 +189,7 @@ commands = [
 ]
 requires = ["uv (auto-installs scapy, python-nmap, rich)", "nmap binary", "sudo password"]
 doc = "docs/network_scanner.rst"
-related = ["test_network_scanner.py"]
+related = ["tests/test_network_scanner.py"]
 
 [[tool]]
 id = "zyxel_snmp_audit"
@@ -225,7 +225,7 @@ commands = [
 ]
 requires = ["toml Python package", "root / sudo on Pi-hole host"]
 doc = "docs/pihole_importer.rst"
-related = ["test_pihole_importer.py"]
+related = ["tests/test_pihole_importer.py"]
 
 [[tool]]
 id = "macaddr_reservation_service"
@@ -243,7 +243,7 @@ commands = [
 ]
 requires = ["MACADDR_SERVICE_TOKEN / MACADDR_SERVICE_READ_TOKEN", "systemd on Pi-hole"]
 doc = "docs/macaddr_reservation_service/index.rst"
-related = ["macaddr-reservation-service.service", "core/reservation_list.py", "core/wifi_reservations.py", "test_macaddr_reservation_service.py", "tests/test_reservation_list.py"]
+related = ["macaddr-reservation-service.service", "core/reservation_list.py", "core/wifi_reservations.py", "tests/test_macaddr_reservation_service.py", "tests/test_reservation_list.py"]
 
 [[tool]]
 id = "check_endpoints_page"
@@ -390,7 +390,7 @@ commands = [
 ]
 requires = ["ASUS_AP_LIST / ASUS_AP_SSH_USER / KUMA_URL in .env", "SSH key"]
 doc = "asus_ap_kuma_monitor.md"
-related = ["test_asus_ap_kuma_monitor.py"]
+related = ["tests/test_asus_ap_kuma_monitor.py"]
 
 [[tool]]
 id = "tvh_kuma_monitor"
@@ -425,7 +425,7 @@ commands = [
   "python3 tvh_recording_mail.py --line 'dvr: Recording unable to start: \"Show\": No assigned adapters' --dry-run",
 ]
 requires = ["SMTP_USERNAME and SMTP_PASSWORD in /usr/local/bin/.env"]
-related = ["test_tvh_recording_mail.py"]
+related = ["tests/test_tvh_recording_mail.py"]
 
 # ------------------------------------------------------------------------------
 # Topic 5: Storage, Backup & IoT
@@ -447,7 +447,7 @@ commands = [
   "./garage_tui.py --print-scope read",
 ]
 requires = ["textual", "Garage admin API v2 URL and token"]
-related = ["garage_tui_app.py", "garage_tui_launch.sh", "garage_client.py", "fake_garage_server.py", "test_garage_client.py", "test_garage_tui_app.py"]
+related = ["garage_tui_app.py", "garage_tui_launch.sh", "garage_client.py", "fake_garage_server.py", "tests/test_garage_client.py", "tests/test_garage_tui_app.py"]
 
 [[tool]]
 id = "tasmota_update"
@@ -465,7 +465,7 @@ commands = [
   "./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command 'TelePeriod 60'",
 ]
 requires = ["HTTP access to Tasmota devices on local subnet"]
-related = ["test_tasmota_update.py"]
+related = ["tests/test_tasmota_update.py"]
 
 [[tool]]
 id = "hosted_backup"
@@ -484,7 +484,7 @@ commands = [
 ]
 requires = ["restic binary", "/etc/hosted-backup/backup.env"]
 doc = "docs/hosted_backup.rst"
-related = ["hosted-backup.service", "hosted-backup.timer", "hosted-backup-maintenance.service", "hosted-backup-maintenance.timer", "test_hosted_backup.py"]
+related = ["hosted-backup.service", "hosted-backup.timer", "hosted-backup-maintenance.service", "hosted-backup-maintenance.timer", "tests/test_hosted_backup.py"]
 
 # ------------------------------------------------------------------------------
 # Topic 6: Catalog & Demos
@@ -507,21 +507,6 @@ commands = [
 requires = ["Python 3.11+ standard library"]
 related = ["tools_catalog.toml", "tests/test_tool_directory.py"]
 
-[[tool]]
-id = "callabryn_bot_runner"
-topic = "repo_demos"
-name = "Callabryn Bot Team Demo"
-path = "scripts/callabryn_bot_runner.py"
-kind = "Demo"
-status = "demo"
-safety = "read-only"
-platforms = ["macOS", "Linux"]
-when = "Demonstration CLI showcasing the Callabryn Tier-3 bot persona workflow; not an operational homelab tool."
-commands = [
-  "./scripts/callabryn_bot_runner.py --tier3-swarm",
-]
-requires = ["Python 3"]
-
 # ------------------------------------------------------------------------------
 # Other top-level directories & legacy files (explained in the HTML footer)
 # ------------------------------------------------------------------------------
@@ -536,16 +521,12 @@ role = "Sphinx RST tool documentation (docs/_build/) plus internal planning/desi
 
 [[misc]]
 path = "tests/"
-role = "Centralized pytest test suite (newer tests live here; older test_*.py files also sit at repo root)."
+role = "Centralized pytest test suite."
 
 [[misc]]
 path = "assets/"
-role = "Recorded demo videos (.mp4), contact sheets, and avatar mockups (~56 MB)."
+role = "Recorded demo videos (.mp4) and contact sheets for the tools."
 
 [[misc]]
-path = "dhcp_reservations.txt / dhcp_reservations_pihole.txt"
-role = "Legacy text reservation exports superseded by macaddr_reservation_service.py."
-
-[[misc]]
-path = "network_inventory.csv / speech.mp3 / REPO_REVIEW.md"
-role = "Historical scanner snapshot, audio test artifact, and September 2026 repo review note."
+path = "REPO_REVIEW.md"
+role = "September 2026 repo review note."

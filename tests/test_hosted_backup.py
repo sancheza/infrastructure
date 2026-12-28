@@ -7,7 +7,7 @@ restic (repository creation, backup arguments, staging contents, retention, exit
 codes, cleanup), dry-run, restore safety checks, the single-run lock, and the
 mount guard.
 
-Run with: pytest test_hosted_backup.py
+Run with: pytest tests/test_hosted_backup.py
 """
 
 import json

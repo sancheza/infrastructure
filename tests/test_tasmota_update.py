@@ -7,8 +7,8 @@ Validates Tasmota device interrogation, ADR 0020 terminal logging,
 subnet detection, command execution, dry-run simulation, and CLI argument parsing.
 
 Usage:
-    pytest test_tasmota_update.py
-    python3 test_tasmota_update.py [-v] [-h]
+    pytest tests/test_tasmota_update.py
+    python3 tests/test_tasmota_update.py [-v] [-h]
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import sys
 from unittest.mock import MagicMock, patch
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import tasmota_update as tu
 

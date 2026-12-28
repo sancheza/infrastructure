@@ -4,7 +4,7 @@ No test opens an SMTP connection: the send function is replaced, and SMTP
 raises if anything reaches it.
 
 Usage:
-    pytest test_tvh_recording_mail.py
+    pytest tests/test_tvh_recording_mail.py
 """
 
 import os
@@ -17,7 +17,7 @@ import pytest
 
 import tvh_recording_mail as mail
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent
 LINE = 'Dec 26 14:59:32 host tvheadend[1]: dvr: Recording unable to start: "Show": No assigned adapters'
 LOG = 'dvr: "Show" on "ROAR" recorder starting\n'
 

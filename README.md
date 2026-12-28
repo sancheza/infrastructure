@@ -23,7 +23,7 @@ Browse all 26 tools grouped by topic in [`tools.html`](tools.html) (generated fr
 | Operations & Lifecycle        | **[scripts/proxmox_safe_reboot.py](#proxmox-safe-reboot)** | Proxmox VE          | Python     | Shut down all running VMs/LXCs cleanly and reboot the hypervisor. |
 | Operations & Lifecycle        | **[scripts/ai_ops_ro_ssh.py](#read-only-ssh-via-openbao-ca)** | Linux / macOS   | Python     | Connect as `ai-ops-ro` using an ephemeral OpenBao-signed SSH cert. |
 | Infrastructure Configuration  | **[scripts/install_ai_ops_ro.sh](#read-only-linux-account-installer)** | Linux  | Bash       | Provision `ai-ops-ro` and OpenBao SSH User CA trust on `.10–.50`. |
-| Backup                        | **[hosted_backup.py](#hosted-app-backup)**                 | Linux (systemd)     | Python     | Backs up hosted apps to restic repositories from per-app manifests. |
+| Backup                        | **[hosted_backup.py](#hosted-app-backup)**                 | Linux (systemd)     | Python     | Retired. Restores existing restic snapshots. |
 
 ---
 
@@ -295,7 +295,7 @@ What it does: provisions the locked-password `ai-ops-ro` Linux account (`adm`, `
 ### Backup
 
 #### Hosted App Backup
-**Status:** not installed on any host. Proxmox Backup Server backs up every guest nightly. The tool stays in the repository to restore existing restic snapshots.
+**Status:** retired and disabled on every host. Proxmox Backup Server replaced it. The tool stays in the repository to restore existing restic snapshots.
 
 **Files:** `hosted_backup.py`, `hosted-backup.service`, `hosted-backup.timer`, `hosted-backup-maintenance.service`, `hosted-backup-maintenance.timer`
 
@@ -310,14 +310,13 @@ What it does: backs up every hosted app on a host to its own restic repository (
 | `prune [app] [-n]` | Apply retention and remove unreferenced data. |
 
 - **Credentials:** `/etc/hosted-backup/backup.env`, mode 600 (the tool refuses a looser mode): `S3_ENDPOINT`, `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_PASSWORD`. For a mounted repository use `REPO_BASE` (and `REQUIRE_MOUNT`) instead of the S3 keys.
-- **Install:** `scp hosted_backup.py root@<host>:/usr/local/bin/hosted-backup`, `chmod 755` it, copy the four units to `/etc/systemd/system`, then `systemctl enable --now hosted-backup.timer hosted-backup-maintenance.timer`. The daily timer runs at 03:15 local time; the maintenance timer (prune and a 5% integrity check) runs Sunday 04:30.
+- **Install (for a restore):** `scp hosted_backup.py root@<host>:/usr/local/bin/hosted-backup`, then `chmod 755` it. Leave the timers disabled.
 - **Usage:**
   ```bash
-  hosted-backup run --dry-run
-  hosted-backup run ticketsniper
+  hosted-backup list ticketsniper
   hosted-backup restore ticketsniper --snapshot latest --target /tmp/restore-test
   ```
-- **Tests:** `pytest test_hosted_backup.py` (a fake `restic` records the calls; no network).
+- **Tests:** `pytest tests/test_hosted_backup.py` (a fake `restic` records the calls; no network).
 
 ---
 

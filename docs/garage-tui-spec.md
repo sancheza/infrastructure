@@ -15,7 +15,7 @@ Related: dev ADR 0004 (Python source), 0005 (command line), 0020 (terminal color
 | Talks to | Garage admin API **v2** at `http://127.0.0.1:3903` (Garage 2.x) |
 | Language | Python 3, Textual; the API client uses only the standard library |
 | Files | `garage_tui.py` (script), `garage_client.py` (API client), `garage_tui_app.py` (Textual screens), all in the `infrastructure` repo root |
-| Tests | `test_garage_client.py`, `test_garage_tui_app.py`, `fake_garage_server.py` (test support) |
+| Tests | `tests/test_garage_client.py`, `tests/test_garage_tui_app.py`, `fake_garage_server.py` (test support) |
 | Default mode | Read-only; writes need `--allow-writes` |
 | Out of scope | Object browsing (use `stu`), metrics graphs, repair and scrub launching, per-node table statistics |
 
@@ -236,7 +236,7 @@ When the cluster RPC is saturated, `garage` CLI commands and node-scoped admin c
 
 ## 13. Acceptance Tests
 
-`pytest test_garage_client.py test_garage_tui_app.py` runs against a fake admin API that records every request. Result: **83 passed**.
+`pytest tests/test_garage_client.py tests/test_garage_tui_app.py` runs against a fake admin API that records every request. Result: **83 passed**.
 
 | # | Test | Result |
 |---|---|---|

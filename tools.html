@@ -359,7 +359,7 @@
         <p class="subtitle">Operational utilities, monitoring daemons, and homelab helpers grouped by topic.</p>
       </div>
       <div class="stats">
-        <div class="stat-box"><strong>26</strong> total tools</div>
+        <div class="stat-box"><strong>25</strong> total tools</div>
         <div class="stat-box"><strong>24</strong> active</div>
         <div class="stat-box"><strong>6</strong> topics</div>
       </div>
@@ -376,7 +376,7 @@
         </div>
       </div>
       <div class="pill-row">
-        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">26</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">7</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">3</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">2</span></button>
+        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">25</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">7</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">3</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">1</span></button>
       </div>
       <div class="pill-row">
         <button class="pill active" type="button" data-filter-attr="all">All Modes</button>
@@ -433,7 +433,7 @@
                data-status="active"
                data-safety="read-only"
                data-kind="cli"
-               data-search="multi-vendor ap client survey wifi_ap_survey.py wi-fi &amp; link diagnostics print a full table or json dump of every wireless client across asus, verizon cr1000a/e3200, netgear, unifi, openwrt, tp-link, and mikrotik aps. cli active read-only macos linux ./wifi_ap_survey.py ./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2 ./wifi_ap_survey.py --json verizon_password / netgear_password in .env asus ssh key wifi-ap-survey test_wifi_ap_survey.py">
+               data-search="multi-vendor ap client survey wifi_ap_survey.py wi-fi &amp; link diagnostics print a full table or json dump of every wireless client across asus, verizon cr1000a/e3200, netgear, unifi, openwrt, tp-link, and mikrotik aps. cli active read-only macos linux ./wifi_ap_survey.py ./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2 ./wifi_ap_survey.py --json verizon_password / netgear_password in .env asus ssh key wifi-ap-survey tests/test_wifi_ap_survey.py">
         <div class="card-head">
           <div>
             <h3>Multi-Vendor AP Client Survey</h3>
@@ -452,7 +452,7 @@
         <p class="when">Print a full table or JSON dump of every wireless client across ASUS, Verizon CR1000A/E3200, Netgear, UniFi, OpenWrt, TP-Link, and MikroTik APs.</p>
         <div class="cmds"><div class="cmd-row"><code>./wifi_ap_survey.py</code><button class="copy-btn" type="button" data-cmd="./wifi_ap_survey.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2</code><button class="copy-btn" type="button" data-cmd="./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_ap_survey.py --json</code><button class="copy-btn" type="button" data-cmd="./wifi_ap_survey.py --json" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">VERIZON_PASSWORD / NETGEAR_PASSWORD in .env</span><span class="meta-pill">ASUS SSH key</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="wifi-ap-survey">wifi-ap-survey</a><a class="meta-link" href="test_wifi_ap_survey.py">test_wifi_ap_survey.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="wifi-ap-survey">wifi-ap-survey</a><a class="meta-link" href="tests/test_wifi_ap_survey.py">tests/test_wifi_ap_survey.py</a></div>
       </article>
 
       <article class="card" id="tool-wifi_diag"
@@ -605,7 +605,7 @@
                data-status="active"
                data-safety="read-only"
                data-kind="cli"
-               data-search="subnet arp &amp; nmap inventory scanner network_scanner.py lan, switching &amp; dhcp/dns audit every live host on the local /24 subnet (mac, ip, os, vendor, open ssh/http), export csv, or --watch for newly arriving devices. cli active read-only macos linux ./network_scanner.py ./network_scanner.py 192.0.2.0/24 --export ./network_scanner.py --watch --interval 15 uv (auto-installs scapy, python-nmap, rich) nmap binary sudo password test_network_scanner.py">
+               data-search="subnet arp &amp; nmap inventory scanner network_scanner.py lan, switching &amp; dhcp/dns audit every live host on the local /24 subnet (mac, ip, os, vendor, open ssh/http), export csv, or --watch for newly arriving devices. cli active read-only macos linux ./network_scanner.py ./network_scanner.py 192.0.2.0/24 --export ./network_scanner.py --watch --interval 15 uv (auto-installs scapy, python-nmap, rich) nmap binary sudo password tests/test_network_scanner.py">
         <div class="card-head">
           <div>
             <h3>Subnet ARP &amp; Nmap Inventory Scanner</h3>
@@ -624,7 +624,7 @@
         <p class="when">Audit every live host on the local /24 subnet (MAC, IP, OS, vendor, open SSH/HTTP), export CSV, or --watch for newly arriving devices.</p>
         <div class="cmds"><div class="cmd-row"><code>./network_scanner.py</code><button class="copy-btn" type="button" data-cmd="./network_scanner.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./network_scanner.py 192.0.2.0/24 --export</code><button class="copy-btn" type="button" data-cmd="./network_scanner.py 192.0.2.0/24 --export" title="Copy command">Copy</button></div><div class="cmd-row"><code>./network_scanner.py --watch --interval 15</code><button class="copy-btn" type="button" data-cmd="./network_scanner.py --watch --interval 15" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">uv (auto-installs scapy, python-nmap, rich)</span><span class="meta-pill">nmap binary</span><span class="meta-pill">sudo password</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_network_scanner.py">test_network_scanner.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_network_scanner.py">tests/test_network_scanner.py</a></div>
       </article>
 
       <article class="card" id="tool-zyxel_snmp_audit"
@@ -659,7 +659,7 @@
                data-status="active"
                data-safety="mutating"
                data-kind="cli"
-               data-search="pi-hole v6 reservation importer pihole_importer.py lan, switching &amp; dhcp/dns validate and bulk-import mac,ip,hostname reservations into pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and ftl restart. cli active mutating pi-hole linux sudo python3 pihole_importer.py ./macaddr.txt --audit sudo python3 pihole_importer.py ./macaddr.txt sudo python3 pihole_importer.py --export toml python package root / sudo on pi-hole host test_pihole_importer.py">
+               data-search="pi-hole v6 reservation importer pihole_importer.py lan, switching &amp; dhcp/dns validate and bulk-import mac,ip,hostname reservations into pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and ftl restart. cli active mutating pi-hole linux sudo python3 pihole_importer.py ./macaddr.txt --audit sudo python3 pihole_importer.py ./macaddr.txt sudo python3 pihole_importer.py --export toml python package root / sudo on pi-hole host tests/test_pihole_importer.py">
         <div class="card-head">
           <div>
             <h3>Pi-hole v6 Reservation Importer</h3>
@@ -678,7 +678,7 @@
         <p class="when">Validate and bulk-import MAC,IP,Hostname reservations into Pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and FTL restart.</p>
         <div class="cmds"><div class="cmd-row"><code>sudo python3 pihole_importer.py ./macaddr.txt --audit</code><button class="copy-btn" type="button" data-cmd="sudo python3 pihole_importer.py ./macaddr.txt --audit" title="Copy command">Copy</button></div><div class="cmd-row"><code>sudo python3 pihole_importer.py ./macaddr.txt</code><button class="copy-btn" type="button" data-cmd="sudo python3 pihole_importer.py ./macaddr.txt" title="Copy command">Copy</button></div><div class="cmd-row"><code>sudo python3 pihole_importer.py --export</code><button class="copy-btn" type="button" data-cmd="sudo python3 pihole_importer.py --export" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">toml Python package</span><span class="meta-pill">root / sudo on Pi-hole host</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_pihole_importer.py">test_pihole_importer.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_pihole_importer.py">tests/test_pihole_importer.py</a></div>
       </article>
 
       <article class="card" id="tool-macaddr_reservation_service"
@@ -686,7 +686,7 @@
                data-status="active"
                data-safety="mutating"
                data-kind="service"
-               data-search="pi-hole reservation http service macaddr_reservation_service.py lan, switching &amp; dhcp/dns run on the pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static ips over http. service active mutating pi-hole linux sudo python3 macaddr_reservation_service.py --port 8600 curl -ss &#x27;http://192.0.2.8:8600/reservations/all&#x27; -h &quot;authorization: bearer $read_token&quot; macaddr_service_token / macaddr_service_read_token systemd on pi-hole macaddr-reservation-service.service core/reservation_list.py core/wifi_reservations.py test_macaddr_reservation_service.py tests/test_reservation_list.py">
+               data-search="pi-hole reservation http service macaddr_reservation_service.py lan, switching &amp; dhcp/dns run on the pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static ips over http. service active mutating pi-hole linux sudo python3 macaddr_reservation_service.py --port 8600 curl -ss &#x27;http://192.0.2.8:8600/reservations/all&#x27; -h &quot;authorization: bearer $read_token&quot; macaddr_service_token / macaddr_service_read_token systemd on pi-hole macaddr-reservation-service.service core/reservation_list.py core/wifi_reservations.py tests/test_macaddr_reservation_service.py tests/test_reservation_list.py">
         <div class="card-head">
           <div>
             <h3>Pi-hole Reservation HTTP Service</h3>
@@ -705,7 +705,7 @@
         <p class="when">Run on the Pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static IPs over HTTP.</p>
         <div class="cmds"><div class="cmd-row"><code>sudo python3 macaddr_reservation_service.py --port 8600</code><button class="copy-btn" type="button" data-cmd="sudo python3 macaddr_reservation_service.py --port 8600" title="Copy command">Copy</button></div><div class="cmd-row"><code>curl -sS &#x27;http://192.0.2.8:8600/reservations/all&#x27; -H &quot;Authorization: Bearer $READ_TOKEN&quot;</code><button class="copy-btn" type="button" data-cmd="curl -sS &#x27;http://192.0.2.8:8600/reservations/all&#x27; -H &quot;Authorization: Bearer $READ_TOKEN&quot;" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">MACADDR_SERVICE_TOKEN / MACADDR_SERVICE_READ_TOKEN</span><span class="meta-pill">systemd on Pi-hole</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="macaddr-reservation-service.service">macaddr-reservation-service.service</a><a class="meta-link" href="core/reservation_list.py">core/reservation_list.py</a><a class="meta-link" href="core/wifi_reservations.py">core/wifi_reservations.py</a><a class="meta-link" href="test_macaddr_reservation_service.py">test_macaddr_reservation_service.py</a><a class="meta-link" href="tests/test_reservation_list.py">tests/test_reservation_list.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="macaddr-reservation-service.service">macaddr-reservation-service.service</a><a class="meta-link" href="core/reservation_list.py">core/reservation_list.py</a><a class="meta-link" href="core/wifi_reservations.py">core/wifi_reservations.py</a><a class="meta-link" href="tests/test_macaddr_reservation_service.py">tests/test_macaddr_reservation_service.py</a><a class="meta-link" href="tests/test_reservation_list.py">tests/test_reservation_list.py</a></div>
       </article>
 
       <article class="card" id="tool-check_endpoints_page"
@@ -922,7 +922,7 @@
                data-status="active"
                data-safety="read-only"
                data-kind="monitor"
-               data-search="asus ap kuma health monitor asus_ap_kuma_monitor.sh monitoring &amp; alerting check asus rt-ax1800s aps over ssh for 1 gbps link drops, switch-port crc errors, and radio/ssid state, and push heartbeats to uptime kuma. monitor active read-only macos linux ./asus_ap_kuma_monitor.sh --dry-run ./asus_ap_kuma_monitor.sh asus_ap_list / asus_ap_ssh_user / kuma_url in .env ssh key test_asus_ap_kuma_monitor.py">
+               data-search="asus ap kuma health monitor asus_ap_kuma_monitor.sh monitoring &amp; alerting check asus rt-ax1800s aps over ssh for 1 gbps link drops, switch-port crc errors, and radio/ssid state, and push heartbeats to uptime kuma. monitor active read-only macos linux ./asus_ap_kuma_monitor.sh --dry-run ./asus_ap_kuma_monitor.sh asus_ap_list / asus_ap_ssh_user / kuma_url in .env ssh key tests/test_asus_ap_kuma_monitor.py">
         <div class="card-head">
           <div>
             <h3>ASUS AP Kuma Health Monitor</h3>
@@ -941,7 +941,7 @@
         <p class="when">Check ASUS RT-AX1800S APs over SSH for 1 Gbps link drops, switch-port CRC errors, and radio/SSID state, and push heartbeats to Uptime Kuma.</p>
         <div class="cmds"><div class="cmd-row"><code>./asus_ap_kuma_monitor.sh --dry-run</code><button class="copy-btn" type="button" data-cmd="./asus_ap_kuma_monitor.sh --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./asus_ap_kuma_monitor.sh</code><button class="copy-btn" type="button" data-cmd="./asus_ap_kuma_monitor.sh" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">ASUS_AP_LIST / ASUS_AP_SSH_USER / KUMA_URL in .env</span><span class="meta-pill">SSH key</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_asus_ap_kuma_monitor.py">test_asus_ap_kuma_monitor.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_asus_ap_kuma_monitor.py">tests/test_asus_ap_kuma_monitor.py</a></div>
       </article>
 
       <article class="card" id="tool-tvh_kuma_monitor"
@@ -976,7 +976,7 @@
                data-status="active"
                data-safety="mutating"
                data-kind="helper cli"
-               data-search="tvheadend recording failure mailer tvh_recording_mail.py monitoring &amp; alerting called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;recording unable to start&#x27; alerts via smtp instead of paging kuma down. helper cli active mutating linux python3 tvh_recording_mail.py --check python3 tvh_recording_mail.py --line &#x27;dvr: recording unable to start: &quot;show&quot;: no assigned adapters&#x27; --dry-run smtp_username and smtp_password in /usr/local/bin/.env test_tvh_recording_mail.py">
+               data-search="tvheadend recording failure mailer tvh_recording_mail.py monitoring &amp; alerting called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;recording unable to start&#x27; alerts via smtp instead of paging kuma down. helper cli active mutating linux python3 tvh_recording_mail.py --check python3 tvh_recording_mail.py --line &#x27;dvr: recording unable to start: &quot;show&quot;: no assigned adapters&#x27; --dry-run smtp_username and smtp_password in /usr/local/bin/.env tests/test_tvh_recording_mail.py">
         <div class="card-head">
           <div>
             <h3>Tvheadend Recording Failure Mailer</h3>
@@ -995,7 +995,7 @@
         <p class="when">Called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;Recording unable to start&#x27; alerts via SMTP instead of paging Kuma down.</p>
         <div class="cmds"><div class="cmd-row"><code>python3 tvh_recording_mail.py --check</code><button class="copy-btn" type="button" data-cmd="python3 tvh_recording_mail.py --check" title="Copy command">Copy</button></div><div class="cmd-row"><code>python3 tvh_recording_mail.py --line &#x27;dvr: Recording unable to start: &quot;Show&quot;: No assigned adapters&#x27; --dry-run</code><button class="copy-btn" type="button" data-cmd="python3 tvh_recording_mail.py --line &#x27;dvr: Recording unable to start: &quot;Show&quot;: No assigned adapters&#x27; --dry-run" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">SMTP_USERNAME and SMTP_PASSWORD in /usr/local/bin/.env</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_tvh_recording_mail.py">test_tvh_recording_mail.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_tvh_recording_mail.py">tests/test_tvh_recording_mail.py</a></div>
       </article>
       </div>
     </section>
@@ -1013,7 +1013,7 @@
                data-status="active"
                data-safety="read-only"
                data-kind="tui"
-               data-search="garage s3 admin dashboard garage_tui.py storage, backup &amp; iot inspect garage s3 cluster layout, buckets, keys, workers, blocks, and nodes in a textual tui (read-only unless --allow-writes is passed). tui active read-only macos linux ./garage_tui.py ./garage_tui.py --allow-writes --dry-run ./garage_tui.py --print-scope read textual garage admin api v2 url and token garage_tui_app.py garage_tui_launch.sh garage_client.py fake_garage_server.py test_garage_client.py test_garage_tui_app.py">
+               data-search="garage s3 admin dashboard garage_tui.py storage, backup &amp; iot inspect garage s3 cluster layout, buckets, keys, workers, blocks, and nodes in a textual tui (read-only unless --allow-writes is passed). tui active read-only macos linux ./garage_tui.py ./garage_tui.py --allow-writes --dry-run ./garage_tui.py --print-scope read textual garage admin api v2 url and token garage_tui_app.py garage_tui_launch.sh garage_client.py fake_garage_server.py tests/test_garage_client.py tests/test_garage_tui_app.py">
         <div class="card-head">
           <div>
             <h3>Garage S3 Admin Dashboard</h3>
@@ -1032,7 +1032,7 @@
         <p class="when">Inspect Garage S3 cluster layout, buckets, keys, workers, blocks, and nodes in a Textual TUI (read-only unless --allow-writes is passed).</p>
         <div class="cmds"><div class="cmd-row"><code>./garage_tui.py</code><button class="copy-btn" type="button" data-cmd="./garage_tui.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./garage_tui.py --allow-writes --dry-run</code><button class="copy-btn" type="button" data-cmd="./garage_tui.py --allow-writes --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./garage_tui.py --print-scope read</code><button class="copy-btn" type="button" data-cmd="./garage_tui.py --print-scope read" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">textual</span><span class="meta-pill">Garage admin API v2 URL and token</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="garage_tui_app.py">garage_tui_app.py</a><a class="meta-link" href="garage_tui_launch.sh">garage_tui_launch.sh</a><a class="meta-link" href="garage_client.py">garage_client.py</a><a class="meta-link" href="fake_garage_server.py">fake_garage_server.py</a><a class="meta-link" href="test_garage_client.py">test_garage_client.py</a><a class="meta-link" href="test_garage_tui_app.py">test_garage_tui_app.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="garage_tui_app.py">garage_tui_app.py</a><a class="meta-link" href="garage_tui_launch.sh">garage_tui_launch.sh</a><a class="meta-link" href="garage_client.py">garage_client.py</a><a class="meta-link" href="fake_garage_server.py">fake_garage_server.py</a><a class="meta-link" href="tests/test_garage_client.py">tests/test_garage_client.py</a><a class="meta-link" href="tests/test_garage_tui_app.py">tests/test_garage_tui_app.py</a></div>
       </article>
 
       <article class="card" id="tool-tasmota_update"
@@ -1040,7 +1040,7 @@
                data-status="active"
                data-safety="mutating"
                data-kind="tui / cli"
-               data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnet for tasmota smart plugs, inspect firmware/power/mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27; http access to tasmota devices on local subnet test_tasmota_update.py">
+               data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnet for tasmota smart plugs, inspect firmware/power/mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27; http access to tasmota devices on local subnet tests/test_tasmota_update.py">
         <div class="card-head">
           <div>
             <h3>Tasmota Fleet Manager &amp; OTA</h3>
@@ -1059,7 +1059,7 @@
         <p class="when">Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates.</p>
         <div class="cmds"><div class="cmd-row"><code>./tasmota_update.py</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./tasmota_update.py --all --emulation 0 --dry-run</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py --all --emulation 0 --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;TelePeriod 60&#x27;</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;TelePeriod 60&#x27;" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">HTTP access to Tasmota devices on local subnet</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_tasmota_update.py">test_tasmota_update.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_tasmota_update.py">tests/test_tasmota_update.py</a></div>
       </article>
 
       <article class="card" id="tool-hosted_backup"
@@ -1067,7 +1067,7 @@
                data-status="retired"
                data-safety="mutating"
                data-kind="cli / timer"
-               data-search="hosted app restic backup hosted_backup.py storage, backup &amp; iot superseded by proxmox backup server (pbs) for primary backups. kept in repo for listing and restoring existing restic app snapshots. cli / timer retired mutating linux hosted-backup list example-app hosted-backup restore example-app --snapshot latest --target /tmp/restore-test hosted-backup run --dry-run restic binary /etc/hosted-backup/backup.env hosted-backup.service hosted-backup.timer hosted-backup-maintenance.service hosted-backup-maintenance.timer test_hosted_backup.py">
+               data-search="hosted app restic backup hosted_backup.py storage, backup &amp; iot superseded by proxmox backup server (pbs) for primary backups. kept in repo for listing and restoring existing restic app snapshots. cli / timer retired mutating linux hosted-backup list example-app hosted-backup restore example-app --snapshot latest --target /tmp/restore-test hosted-backup run --dry-run restic binary /etc/hosted-backup/backup.env hosted-backup.service hosted-backup.timer hosted-backup-maintenance.service hosted-backup-maintenance.timer tests/test_hosted_backup.py">
         <div class="card-head">
           <div>
             <h3>Hosted App Restic Backup</h3>
@@ -1086,14 +1086,14 @@
         <p class="when">Superseded by Proxmox Backup Server (PBS) for primary backups. Kept in repo for listing and restoring existing restic app snapshots.</p>
         <div class="cmds"><div class="cmd-row"><code>hosted-backup list example-app</code><button class="copy-btn" type="button" data-cmd="hosted-backup list example-app" title="Copy command">Copy</button></div><div class="cmd-row"><code>hosted-backup restore example-app --snapshot latest --target /tmp/restore-test</code><button class="copy-btn" type="button" data-cmd="hosted-backup restore example-app --snapshot latest --target /tmp/restore-test" title="Copy command">Copy</button></div><div class="cmd-row"><code>hosted-backup run --dry-run</code><button class="copy-btn" type="button" data-cmd="hosted-backup run --dry-run" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">restic binary</span><span class="meta-pill">/etc/hosted-backup/backup.env</span></div>
-        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="hosted-backup.service">hosted-backup.service</a><a class="meta-link" href="hosted-backup.timer">hosted-backup.timer</a><a class="meta-link" href="hosted-backup-maintenance.service">hosted-backup-maintenance.service</a><a class="meta-link" href="hosted-backup-maintenance.timer">hosted-backup-maintenance.timer</a><a class="meta-link" href="test_hosted_backup.py">test_hosted_backup.py</a></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="hosted-backup.service">hosted-backup.service</a><a class="meta-link" href="hosted-backup.timer">hosted-backup.timer</a><a class="meta-link" href="hosted-backup-maintenance.service">hosted-backup-maintenance.service</a><a class="meta-link" href="hosted-backup-maintenance.timer">hosted-backup-maintenance.timer</a><a class="meta-link" href="tests/test_hosted_backup.py">tests/test_hosted_backup.py</a></div>
       </article>
       </div>
     </section>
     <section class="topic-section" data-topic-section="repo_demos" id="topic-repo_demos">
       <div class="topic-header">
         <div>
-          <h2>Catalog &amp; Demos <span class="topic-count">(2)</span></h2>
+          <h2>Catalog &amp; Demos <span class="topic-count">(1)</span></h2>
           <p class="topic-summary">Repository tooling and demonstration scripts.</p>
         </div>
       </div>
@@ -1124,33 +1124,6 @@
         <div class="cmds"><div class="cmd-row"><code>./scripts/build_tool_directory.py</code><button class="copy-btn" type="button" data-cmd="./scripts/build_tool_directory.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/build_tool_directory.py --check</code><button class="copy-btn" type="button" data-cmd="./scripts/build_tool_directory.py --check" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">Python 3.11+ standard library</span></div>
         <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tools_catalog.toml">tools_catalog.toml</a><a class="meta-link" href="tests/test_tool_directory.py">tests/test_tool_directory.py</a></div>
-      </article>
-
-      <article class="card" id="tool-callabryn_bot_runner"
-               data-topic="repo_demos"
-               data-status="demo"
-               data-safety="read-only"
-               data-kind="demo"
-               data-search="callabryn bot team demo scripts/callabryn_bot_runner.py catalog &amp; demos demonstration cli showcasing the callabryn tier-3 bot persona workflow; not an operational homelab tool. demo demo read-only macos linux ./scripts/callabryn_bot_runner.py --tier3-swarm python 3 ">
-        <div class="card-head">
-          <div>
-            <h3>Callabryn Bot Team Demo</h3>
-            <div class="path-row">
-              <a class="path-chip" href="scripts/callabryn_bot_runner.py">scripts/callabryn_bot_runner.py</a>
-              
-            </div>
-          </div>
-          <div class="badges">
-            <span class="badge badge-kind">Demo</span>
-            <span class="badge badge-readonly">Read-Only</span>
-            <span class="badge badge-demo">Demo</span>
-            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
-          </div>
-        </div>
-        <p class="when">Demonstration CLI showcasing the Callabryn Tier-3 bot persona workflow; not an operational homelab tool.</p>
-        <div class="cmds"><div class="cmd-row"><code>./scripts/callabryn_bot_runner.py --tier3-swarm</code><button class="copy-btn" type="button" data-cmd="./scripts/callabryn_bot_runner.py --tier3-swarm" title="Copy command">Copy</button></div></div>
-        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">Python 3</span></div>
-        
       </article>
       </div>
     </section>
@@ -1420,16 +1393,6 @@
             <td>Regenerate tools.html from tools_catalog.toml after adding or updating repository tools, or verify they are in sync with --check.</td>
             <td><code>./scripts/build_tool_directory.py</code></td>
           </tr>
-          <tr data-topic="repo_demos" data-status="demo"
-              data-safety="read-only" data-kind="demo"
-              data-search="callabryn bot team demo scripts/callabryn_bot_runner.py catalog &amp; demos demonstration cli showcasing the callabryn tier-3 bot persona workflow; not an operational homelab tool. demo demo read-only macos linux ./scripts/callabryn_bot_runner.py --tier3-swarm">
-            <td><strong>Callabryn Bot Team Demo</strong><br><a class="path-chip" href="scripts/callabryn_bot_runner.py">scripts/callabryn_bot_runner.py</a></td>
-            <td>Catalog &amp; Demos</td>
-            <td>Demo</td>
-            <td>macOS, Linux</td>
-            <td>Demonstration CLI showcasing the Callabryn Tier-3 bot persona workflow; not an operational homelab tool.</td>
-            <td><code>./scripts/callabryn_bot_runner.py --tier3-swarm</code></td>
-          </tr>
         </tbody>
       </table>
     </div>
@@ -1442,7 +1405,7 @@
       <h2>Other Directories &amp; Legacy Files</h2>
       <table>
         <thead><tr><th>Path</th><th>Role</th></tr></thead>
-        <tbody><tr><td><code>core/</code></td><td>Shared Python library modules (AP collectors, PVE/Kuma clients, reservation list, SNMP, env loader).</td></tr><tr><td><code>docs/</code></td><td>Sphinx RST tool documentation (docs/_build/) plus internal planning/design Markdown specs (priv-*.md).</td></tr><tr><td><code>tests/</code></td><td>Centralized pytest test suite (newer tests live here; older test_*.py files also sit at repo root).</td></tr><tr><td><code>assets/</code></td><td>Recorded demo videos (.mp4), contact sheets, and avatar mockups (~56 MB).</td></tr><tr><td><code>dhcp_reservations.txt / dhcp_reservations_pihole.txt</code></td><td>Legacy text reservation exports superseded by macaddr_reservation_service.py.</td></tr><tr><td><code>network_inventory.csv / speech.mp3 / REPO_REVIEW.md</code></td><td>Historical scanner snapshot, audio test artifact, and September 2026 repo review note.</td></tr></tbody>
+        <tbody><tr><td><code>core/</code></td><td>Shared Python library modules (AP collectors, PVE/Kuma clients, reservation list, SNMP, env loader).</td></tr><tr><td><code>docs/</code></td><td>Sphinx RST tool documentation (docs/_build/) plus internal planning/design Markdown specs (priv-*.md).</td></tr><tr><td><code>tests/</code></td><td>Centralized pytest test suite.</td></tr><tr><td><code>assets/</code></td><td>Recorded demo videos (.mp4) and contact sheets for the tools.</td></tr><tr><td><code>REPO_REVIEW.md</code></td><td>September 2026 repo review note.</td></tr></tbody>
       </table>
     </section>
 

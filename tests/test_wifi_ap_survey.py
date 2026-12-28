@@ -7,8 +7,8 @@ Validates CLI parsing, fingerprinters, inventory loaders, and collectors across
 all supported router brands (ASUS, Netgear, Verizon, UniFi, OpenWrt, MikroTik, TP-Link).
 
 Usage:
-    pytest test_wifi_ap_survey.py
-    python3 test_wifi_ap_survey.py
+    pytest tests/test_wifi_ap_survey.py
+    python3 tests/test_wifi_ap_survey.py
 """
 
 import json
@@ -21,7 +21,7 @@ import pytest
 
 import wifi_ap_survey as was
 
-SCRIPT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wifi_ap_survey.py")
+SCRIPT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "wifi_ap_survey.py")
 
 
 def test_script_exists_and_executable():

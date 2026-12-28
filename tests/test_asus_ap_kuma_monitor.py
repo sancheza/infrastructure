@@ -7,8 +7,8 @@ Validates CLI argument handling, help output, version flags,
 dry-run execution paths, and switch CRC delta tracking logic.
 
 Usage:
-    pytest test_asus_ap_kuma_monitor.py
-    python3 test_asus_ap_kuma_monitor.py
+    pytest tests/test_asus_ap_kuma_monitor.py
+    python3 tests/test_asus_ap_kuma_monitor.py
 """
 
 import os
@@ -16,7 +16,7 @@ import subprocess
 import sys
 import pytest
 
-SCRIPT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "asus_ap_kuma_monitor.sh")
+SCRIPT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "asus_ap_kuma_monitor.sh")
 
 
 SETTINGS = ["--ssid-24", "ExampleNet", "--ssid-5", "ExampleNet5"]

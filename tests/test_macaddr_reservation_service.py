@@ -5,7 +5,7 @@ Covers: section parsing, free-IP allocation, sorted insertion, add-only
 duplicate rejection, dry-run behavior, token loading, the allowed-network
 connection filter, and an end-to-end HTTP round trip.
 
-Run with: pytest test_macaddr_reservation_service.py
+Run with: pytest tests/test_macaddr_reservation_service.py
 """
 
 import http.client
@@ -17,7 +17,7 @@ import threading
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import macaddr_reservation_service as svc
 import pihole_importer
