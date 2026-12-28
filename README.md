@@ -245,6 +245,8 @@ A failed recording is emailed as `Recording failed: <show> (<channel>): <reason>
 Why it's useful: Tvheadend can fail quietly (a tuner drops, a muxer crashes) with nothing but a log line to show for it. This turns that log line into an actual alert in Uptime Kuma (and whatever notification channels Kuma is wired to — Slack, email, push, etc.) without needing to poll or watch logs manually.
 
 - **Usage:**
+  On `tvheadend-lxc`, the `tvheadend` role in `sancheza/iac` does steps 1 and 3; change the scripts here, then copy them to the role.
+
   1. Copy `tvh_kuma_monitor.sh` and `tvh_recording_mail.py` to `/usr/local/bin/` and make them executable.
   2. Create `/usr/local/bin/.env` (not tracked in this repo) with `KUMA_URL=http://<host>:3001/api/push/<key>` — the script refuses to start and logs a critical error via `logger` if this is missing.
   3. Install and start the service:
