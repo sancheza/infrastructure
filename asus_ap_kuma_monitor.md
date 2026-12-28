@@ -95,6 +95,8 @@ Set them in a .env file (see .env.example) or pass the options. Try 'asus_ap_kum
 
 Each run's output is written to a timestamped log. A daily entry keeps the last 20000 lines.
 
+On `wintermute`, the `asus_ap_monitor` role in `sancheza/iac` manages the every-minute entry and writes the script to the file the symlink points to. Change the script here, then copy it to the role's `files/` folder.
+
 ```crontab
 * * * * * /home/<user>/.local/bin/asus_ap_kuma_monitor.sh --kuma-url "<push URL>" 2>&1 | sed -u "s/\x1b\[[0-9;]*m//g" | while IFS= read -r l; do printf "\%s \%s\n" "$(date -Is)" "$l"; done >> /home/<user>/.local/state/asus_ap_kuma_monitor.log
 5 0 * * * tail -n 20000 /home/<user>/.local/state/asus_ap_kuma_monitor.log > /home/<user>/.local/state/asus_ap_kuma_monitor.log.tmp && mv /home/<user>/.local/state/asus_ap_kuma_monitor.log.tmp /home/<user>/.local/state/asus_ap_kuma_monitor.log
