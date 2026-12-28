@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Infrastructure Tool Directory</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f3f7;
+      --border: #d8dee6;
+      --text: #1b2430;
+      --muted: #586575;
+      --accent: #0b63ce;
+      --accent-soft: #e8f1fc;
+      --green: #166534;
+      --green-bg: #dcfce7;
+      --amber: #9a3412;
+      --amber-bg: #ffedd5;
+      --gray: #475569;
+      --gray-bg: #e2e8f0;
+      --purple: #6b21a8;
+      --purple-bg: #f3e8ff;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-alt: #1f2630;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --accent-soft: #172b45;
+        --green: #7ee787;
+        --green-bg: #122d1b;
+        --amber: #f0a850;
+        --amber-bg: #31200c;
+        --gray: #b1bac4;
+        --gray-bg: #262c36;
+        --purple: #d2a8ff;
+        --purple-bg: #271a3c;
+        --code-bg: #090d13;
+        --code-fg: #e6edf3;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.96rem; }
+    .stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+    .stat-box strong { color: var(--text); font-size: 1rem; margin-right: 4px; }
+    .controls {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      padding: 12px 0 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .search-input {
+      flex: 1 1 300px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .search-input:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+    .view-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .view-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .view-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .pill:hover { border-color: var(--accent); }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .pill .count { opacity: 0.78; font-size: 0.78rem; margin-left: 3px; }
+    .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+    .topic-section { margin-bottom: 34px; }
+    .topic-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+    .topic-header h2 { margin: 0; font-size: 1.25rem; }
+    .topic-count { color: var(--muted); font-weight: 400; font-size: 0.95rem; }
+    .topic-summary { margin: 3px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 520px) {
+      .card-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .card h3 { margin: 0; font-size: 1.03rem; }
+    .path-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 3px;
+      flex-wrap: wrap;
+    }
+    .path-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .path-chip:hover { text-decoration: underline; }
+    .doc-link {
+      font-size: 0.74rem;
+      padding: 1px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .doc-link:hover { border-color: var(--accent); color: var(--accent); }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-kind { background: var(--accent-soft); color: var(--accent); }
+    .badge-readonly { background: var(--green-bg); color: var(--green); }
+    .badge-mutating { background: var(--amber-bg); color: var(--amber); }
+    .badge-retired { background: var(--gray-bg); color: var(--gray); }
+    .badge-demo { background: var(--purple-bg); color: var(--purple); }
+    .badge-platform { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+    .when { margin: 0; font-size: 0.9rem; color: var(--text); }
+    .cmds { display: flex; flex-direction: column; gap: 5px; }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+    }
+    .cmd-row code { white-space: pre; }
+    .copy-btn {
+      flex: 0 0 auto;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      color: var(--code-fg);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.18); }
+    .meta-line {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .meta-label { font-weight: 600; color: var(--text); }
+    .meta-pill {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.75rem;
+    }
+    .meta-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+    .meta-link:hover { color: var(--accent); border-color: var(--accent); }
+    .table-wrap {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-alt); font-weight: 600; }
+    td code {
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+    }
+    .misc-box {
+      margin-top: 36px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .misc-box h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .page-footer {
+      margin-top: 20px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .page-footer code {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+    .page-footer .copy-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .empty-state {
+      display: none;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Infrastructure Tool Directory</h1>
+        <p class="subtitle">Operational utilities, monitoring daemons, and homelab helpers grouped by topic.</p>
+      </div>
+      <div class="stats">
+        <div class="stat-box"><strong>26</strong> total tools</div>
+        <div class="stat-box"><strong>24</strong> active</div>
+        <div class="stat-box"><strong>6</strong> topics</div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="search-row">
+        <input id="search" class="search-input" type="search"
+               placeholder="Filter by tool, topic, command, host, or platform (press / to focus)..."
+               aria-label="Filter tools">
+        <div class="view-toggle" role="group" aria-label="View mode">
+          <button type="button" class="active" data-view="cards">Grouped Cards</button>
+          <button type="button" data-view="table">Compact Table</button>
+        </div>
+      </div>
+      <div class="pill-row">
+        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">26</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">7</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">3</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">2</span></button>
+      </div>
+      <div class="pill-row">
+        <button class="pill active" type="button" data-filter-attr="all">All Modes</button>
+        <button class="pill" type="button" data-filter-attr="safety:read-only">Read-Only</button>
+        <button class="pill" type="button" data-filter-attr="safety:mutating">Changes State</button>
+        <span class="sep"></span>
+        <button class="pill" type="button" data-filter-attr="status:active">Active Only</button>
+        <button class="pill" type="button" data-filter-attr="status:retired">Retired</button>
+        <button class="pill" type="button" data-filter-attr="kind:tui">TUI</button>
+        <button class="pill" type="button" data-filter-attr="kind:service">Services</button>
+      </div>
+    </div>
+
+    <main id="cards-view">
+      
+    <section class="topic-section" data-topic-section="wifi" id="topic-wifi">
+      <div class="topic-header">
+        <div>
+          <h2>Wi-Fi &amp; Link Diagnostics <span class="topic-count">(7)</span></h2>
+          <p class="topic-summary">Find which AP or extender a device uses, audit channel overlap, and measure signal strength, SMB stability, and packet loss.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-wifi_locate"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="wi-fi device locator scripts/wifi_locate.py wi-fi &amp; link diagnostics check which access point or extender a specific device (or this computer) is connected to right now, plus its rssi, band, channel, and link rate. cli active read-only macos linux ./scripts/wifi_locate.py ./scripts/wifi_locate.py my-laptop ./scripts/wifi_locate.py --all ./scripts/wifi_locate.py --no-ssh verizon_password / netgear_password in .env asus ssh key (unless --no-ssh) wifi_diag.toml core/wifi_locate.py core/wifi_verizon.py core/wifi_mediatek.py core/wifi_netgear.py tests/test_wifi_locate.py">
+        <div class="card-head">
+          <div>
+            <h3>Wi-Fi Device Locator</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/wifi_locate.py">scripts/wifi_locate.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Check which access point or extender a specific device (or this computer) is connected to right now, plus its RSSI, band, channel, and link rate.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/wifi_locate.py</code><button class="copy-btn" type="button" data-cmd="./scripts/wifi_locate.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/wifi_locate.py my-laptop</code><button class="copy-btn" type="button" data-cmd="./scripts/wifi_locate.py my-laptop" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/wifi_locate.py --all</code><button class="copy-btn" type="button" data-cmd="./scripts/wifi_locate.py --all" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/wifi_locate.py --no-ssh</code><button class="copy-btn" type="button" data-cmd="./scripts/wifi_locate.py --no-ssh" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">VERIZON_PASSWORD / NETGEAR_PASSWORD in .env</span><span class="meta-pill">ASUS SSH key (unless --no-ssh)</span><span class="meta-pill">wifi_diag.toml</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="core/wifi_locate.py">core/wifi_locate.py</a><a class="meta-link" href="core/wifi_verizon.py">core/wifi_verizon.py</a><a class="meta-link" href="core/wifi_mediatek.py">core/wifi_mediatek.py</a><a class="meta-link" href="core/wifi_netgear.py">core/wifi_netgear.py</a><a class="meta-link" href="tests/test_wifi_locate.py">tests/test_wifi_locate.py</a></div>
+      </article>
+
+      <article class="card" id="tool-wifi_ap_survey"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="multi-vendor ap client survey wifi_ap_survey.py wi-fi &amp; link diagnostics print a full table or json dump of every wireless client across asus, verizon cr1000a/e3200, netgear, unifi, openwrt, tp-link, and mikrotik aps. cli active read-only macos linux ./wifi_ap_survey.py ./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2 ./wifi_ap_survey.py --json verizon_password / netgear_password in .env asus ssh key wifi-ap-survey test_wifi_ap_survey.py">
+        <div class="card-head">
+          <div>
+            <h3>Multi-Vendor AP Client Survey</h3>
+            <div class="path-row">
+              <a class="path-chip" href="wifi_ap_survey.py">wifi_ap_survey.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Print a full table or JSON dump of every wireless client across ASUS, Verizon CR1000A/E3200, Netgear, UniFi, OpenWrt, TP-Link, and MikroTik APs.</p>
+        <div class="cmds"><div class="cmd-row"><code>./wifi_ap_survey.py</code><button class="copy-btn" type="button" data-cmd="./wifi_ap_survey.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2</code><button class="copy-btn" type="button" data-cmd="./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_ap_survey.py --json</code><button class="copy-btn" type="button" data-cmd="./wifi_ap_survey.py --json" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">VERIZON_PASSWORD / NETGEAR_PASSWORD in .env</span><span class="meta-pill">ASUS SSH key</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="wifi-ap-survey">wifi-ap-survey</a><a class="meta-link" href="test_wifi_ap_survey.py">test_wifi_ap_survey.py</a></div>
+      </article>
+
+      <article class="card" id="tool-wifi_diag"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="tui / cli"
+               data-search="wi-fi contention &amp; channel diagnostics wifi_diag.py wi-fi &amp; link diagnostics diagnose why wi-fi stalls or drops packets when signal looks strong: channel overlap, duplicate ssids, failed-packet rate, and multi-target spot ping tests. tui / cli active read-only macos linux ./wifi_diag.py ./wifi_diag.py --spot-test ./wifi_diag.py --report ./wifi_diag.py --dry-run pip install -r requirements.txt (rich, textual) wifi_diag.toml optional sudo -v on macos for cca wifi_diag_app.py wifi_diag_form.py wifi_diag_help.py wifi_diag.example.toml core/wifi_collect.py tests/test_wifi_diag.py">
+        <div class="card-head">
+          <div>
+            <h3>Wi-Fi Contention &amp; Channel Diagnostics</h3>
+            <div class="path-row">
+              <a class="path-chip" href="wifi_diag.py">wifi_diag.py</a>
+              <a class="doc-link" href="docs/wifi_diag.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">TUI / CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Diagnose why Wi-Fi stalls or drops packets when signal looks strong: channel overlap, duplicate SSIDs, failed-packet rate, and multi-target spot ping tests.</p>
+        <div class="cmds"><div class="cmd-row"><code>./wifi_diag.py</code><button class="copy-btn" type="button" data-cmd="./wifi_diag.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_diag.py --spot-test</code><button class="copy-btn" type="button" data-cmd="./wifi_diag.py --spot-test" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_diag.py --report</code><button class="copy-btn" type="button" data-cmd="./wifi_diag.py --report" title="Copy command">Copy</button></div><div class="cmd-row"><code>./wifi_diag.py --dry-run</code><button class="copy-btn" type="button" data-cmd="./wifi_diag.py --dry-run" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">pip install -r requirements.txt (rich, textual)</span><span class="meta-pill">wifi_diag.toml</span><span class="meta-pill">optional sudo -v on macOS for CCA</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="wifi_diag_app.py">wifi_diag_app.py</a><a class="meta-link" href="wifi_diag_form.py">wifi_diag_form.py</a><a class="meta-link" href="wifi_diag_help.py">wifi_diag_help.py</a><a class="meta-link" href="wifi_diag.example.toml">wifi_diag.example.toml</a><a class="meta-link" href="core/wifi_collect.py">core/wifi_collect.py</a><a class="meta-link" href="tests/test_wifi_diag.py">tests/test_wifi_diag.py</a></div>
+      </article>
+
+      <article class="card" id="tool-check_wifi"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="live wi-fi rssi dashboard check_wifi.sh wi-fi &amp; link diagnostics watch this computer&#x27;s wi-fi signal strength (dbm) live once per second with min/max/mean/median/stddev stats while walking rooms or testing ap placement. cli active read-only macos linux windows sudo ./check_wifi.sh ./check_wifi.sh sudo on macos (wdutil) iw/iwconfig/nmcli on linux git bash + powershell on windows ">
+        <div class="card-head">
+          <div>
+            <h3>Live Wi-Fi RSSI Dashboard</h3>
+            <div class="path-row">
+              <a class="path-chip" href="check_wifi.sh">check_wifi.sh</a>
+              <a class="doc-link" href="docs/check_wifi.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span><span class="badge badge-platform">Windows</span>
+          </div>
+        </div>
+        <p class="when">Watch this computer&#x27;s Wi-Fi signal strength (dBm) live once per second with min/max/mean/median/stddev stats while walking rooms or testing AP placement.</p>
+        <div class="cmds"><div class="cmd-row"><code>sudo ./check_wifi.sh</code><button class="copy-btn" type="button" data-cmd="sudo ./check_wifi.sh" title="Copy command">Copy</button></div><div class="cmd-row"><code>./check_wifi.sh</code><button class="copy-btn" type="button" data-cmd="./check_wifi.sh" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">sudo on macOS (wdutil)</span><span class="meta-pill">iw/iwconfig/nmcli on Linux</span><span class="meta-pill">Git Bash + PowerShell on Windows</span></div>
+        
+      </article>
+
+      <article class="card" id="tool-monitor_smb"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="macos smb &amp; wi-fi snr monitor monitor_smb.sh wi-fi &amp; link diagnostics watch mounted smb share reconnect counts side-by-side with wi-fi rssi/noise/snr to confirm if wi-fi drops are causing smb disconnects. cli active read-only macos ./monitor_smb.sh macos (smbutil, airport) ">
+        <div class="card-head">
+          <div>
+            <h3>macOS SMB &amp; Wi-Fi SNR Monitor</h3>
+            <div class="path-row">
+              <a class="path-chip" href="monitor_smb.sh">monitor_smb.sh</a>
+              <a class="doc-link" href="docs/monitor_smb.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span>
+          </div>
+        </div>
+        <p class="when">Watch mounted SMB share reconnect counts side-by-side with Wi-Fi RSSI/noise/SNR to confirm if Wi-Fi drops are causing SMB disconnects.</p>
+        <div class="cmds"><div class="cmd-row"><code>./monitor_smb.sh</code><button class="copy-btn" type="button" data-cmd="./monitor_smb.sh" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">macOS (smbutil, airport)</span></div>
+        
+      </article>
+
+      <article class="card" id="tool-check_latency"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="high-precision latency tester check_latency.py wi-fi &amp; link diagnostics run rapid-interval icmp pings (default 0.2s) over several minutes to catch brief packet-loss spikes that 1-ping/sec checks miss. cli active read-only macos linux python3 check_latency.py python3 check_latency.py -d 5 -t 1.1.1.1 -i 0.5 sudo may be needed on linux/macos for intervals &lt; 0.2s ">
+        <div class="card-head">
+          <div>
+            <h3>High-Precision Latency Tester</h3>
+            <div class="path-row">
+              <a class="path-chip" href="check_latency.py">check_latency.py</a>
+              <a class="doc-link" href="docs/check_latency.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Run rapid-interval ICMP pings (default 0.2s) over several minutes to catch brief packet-loss spikes that 1-ping/sec checks miss.</p>
+        <div class="cmds"><div class="cmd-row"><code>python3 check_latency.py</code><button class="copy-btn" type="button" data-cmd="python3 check_latency.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>python3 check_latency.py -d 5 -t 1.1.1.1 -i 0.5</code><button class="copy-btn" type="button" data-cmd="python3 check_latency.py -d 5 -t 1.1.1.1 -i 0.5" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">sudo may be needed on Linux/macOS for intervals &lt; 0.2s</span></div>
+        
+      </article>
+
+      <article class="card" id="tool-check_latency_win"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="windows latency &amp; jitter tester check_latency_win.ps1 wi-fi &amp; link diagnostics measure ping packet loss, min/avg/max latency, and jitter from windows powershell and write a timestamped report to the desktop. cli active read-only windows .\check_latency_win.ps1 .\check_latency_win.ps1 -targethost 1.1.1.1 -durationminutes 15 powershell (remotesigned execution policy if unsigned) ">
+        <div class="card-head">
+          <div>
+            <h3>Windows Latency &amp; Jitter Tester</h3>
+            <div class="path-row">
+              <a class="path-chip" href="check_latency_win.ps1">check_latency_win.ps1</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">Windows</span>
+          </div>
+        </div>
+        <p class="when">Measure ping packet loss, min/avg/max latency, and jitter from Windows PowerShell and write a timestamped report to the Desktop.</p>
+        <div class="cmds"><div class="cmd-row"><code>.\check_latency_win.ps1</code><button class="copy-btn" type="button" data-cmd=".\check_latency_win.ps1" title="Copy command">Copy</button></div><div class="cmd-row"><code>.\check_latency_win.ps1 -TargetHost 1.1.1.1 -DurationMinutes 15</code><button class="copy-btn" type="button" data-cmd=".\check_latency_win.ps1 -TargetHost 1.1.1.1 -DurationMinutes 15" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">PowerShell (RemoteSigned execution policy if unsigned)</span></div>
+        
+      </article>
+      </div>
+    </section>
+    <section class="topic-section" data-topic-section="lan" id="topic-lan">
+      <div class="topic-header">
+        <div>
+          <h2>LAN, Switching &amp; DHCP/DNS <span class="topic-count">(5)</span></h2>
+          <p class="topic-summary">Discover devices on the subnet, audit Zyxel switch ports, and manage Pi-hole DHCP/DNS reservations.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-network_scanner"
+               data-topic="lan"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="subnet arp &amp; nmap inventory scanner network_scanner.py lan, switching &amp; dhcp/dns audit every live host on the local /24 subnet (mac, ip, os, vendor, open ssh/http), export csv, or --watch for newly arriving devices. cli active read-only macos linux ./network_scanner.py ./network_scanner.py 192.0.2.0/24 --export ./network_scanner.py --watch --interval 15 uv (auto-installs scapy, python-nmap, rich) nmap binary sudo password test_network_scanner.py">
+        <div class="card-head">
+          <div>
+            <h3>Subnet ARP &amp; Nmap Inventory Scanner</h3>
+            <div class="path-row">
+              <a class="path-chip" href="network_scanner.py">network_scanner.py</a>
+              <a class="doc-link" href="docs/network_scanner.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Audit every live host on the local /24 subnet (MAC, IP, OS, vendor, open SSH/HTTP), export CSV, or --watch for newly arriving devices.</p>
+        <div class="cmds"><div class="cmd-row"><code>./network_scanner.py</code><button class="copy-btn" type="button" data-cmd="./network_scanner.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./network_scanner.py 192.0.2.0/24 --export</code><button class="copy-btn" type="button" data-cmd="./network_scanner.py 192.0.2.0/24 --export" title="Copy command">Copy</button></div><div class="cmd-row"><code>./network_scanner.py --watch --interval 15</code><button class="copy-btn" type="button" data-cmd="./network_scanner.py --watch --interval 15" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">uv (auto-installs scapy, python-nmap, rich)</span><span class="meta-pill">nmap binary</span><span class="meta-pill">sudo password</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_network_scanner.py">test_network_scanner.py</a></div>
+      </article>
+
+      <article class="card" id="tool-zyxel_snmp_audit"
+               data-topic="lan"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="zyxel gs1900 switch snmp audit scripts/zyxel_snmp_audit.py lan, switching &amp; dhcp/dns inspect zyxel gs1900-16 switch firmware, port link speeds, vlans, error counters, and which known devices appear on each port. cli active read-only macos linux ./scripts/zyxel_snmp_audit.py --host 192.0.2.9 ./scripts/zyxel_snmp_audit.py --host 192.0.2.9 --expect-firmware &#x27;v2.90(aahj.4)&#x27; zyxel_snmp_ro_community in .env.ai snmpwalk (net-snmp) core/zyxel_snmp.py tests/test_zyxel_snmp.py">
+        <div class="card-head">
+          <div>
+            <h3>Zyxel GS1900 Switch SNMP Audit</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/zyxel_snmp_audit.py">scripts/zyxel_snmp_audit.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Inspect Zyxel GS1900-16 switch firmware, port link speeds, VLANs, error counters, and which known devices appear on each port.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/zyxel_snmp_audit.py --host 192.0.2.9</code><button class="copy-btn" type="button" data-cmd="./scripts/zyxel_snmp_audit.py --host 192.0.2.9" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/zyxel_snmp_audit.py --host 192.0.2.9 --expect-firmware &#x27;V2.90(AAHJ.4)&#x27;</code><button class="copy-btn" type="button" data-cmd="./scripts/zyxel_snmp_audit.py --host 192.0.2.9 --expect-firmware &#x27;V2.90(AAHJ.4)&#x27;" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">ZYXEL_SNMP_RO_COMMUNITY in .env.ai</span><span class="meta-pill">snmpwalk (net-snmp)</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="core/zyxel_snmp.py">core/zyxel_snmp.py</a><a class="meta-link" href="tests/test_zyxel_snmp.py">tests/test_zyxel_snmp.py</a></div>
+      </article>
+
+      <article class="card" id="tool-pihole_importer"
+               data-topic="lan"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="pi-hole v6 reservation importer pihole_importer.py lan, switching &amp; dhcp/dns validate and bulk-import mac,ip,hostname reservations into pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and ftl restart. cli active mutating pi-hole linux sudo python3 pihole_importer.py ./macaddr.txt --audit sudo python3 pihole_importer.py ./macaddr.txt sudo python3 pihole_importer.py --export toml python package root / sudo on pi-hole host test_pihole_importer.py">
+        <div class="card-head">
+          <div>
+            <h3>Pi-hole v6 Reservation Importer</h3>
+            <div class="path-row">
+              <a class="path-chip" href="pihole_importer.py">pihole_importer.py</a>
+              <a class="doc-link" href="docs/pihole_importer.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">Pi-hole</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Validate and bulk-import MAC,IP,Hostname reservations into Pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and FTL restart.</p>
+        <div class="cmds"><div class="cmd-row"><code>sudo python3 pihole_importer.py ./macaddr.txt --audit</code><button class="copy-btn" type="button" data-cmd="sudo python3 pihole_importer.py ./macaddr.txt --audit" title="Copy command">Copy</button></div><div class="cmd-row"><code>sudo python3 pihole_importer.py ./macaddr.txt</code><button class="copy-btn" type="button" data-cmd="sudo python3 pihole_importer.py ./macaddr.txt" title="Copy command">Copy</button></div><div class="cmd-row"><code>sudo python3 pihole_importer.py --export</code><button class="copy-btn" type="button" data-cmd="sudo python3 pihole_importer.py --export" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">toml Python package</span><span class="meta-pill">root / sudo on Pi-hole host</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_pihole_importer.py">test_pihole_importer.py</a></div>
+      </article>
+
+      <article class="card" id="tool-macaddr_reservation_service"
+               data-topic="lan"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="service"
+               data-search="pi-hole reservation http service macaddr_reservation_service.py lan, switching &amp; dhcp/dns run on the pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static ips over http. service active mutating pi-hole linux sudo python3 macaddr_reservation_service.py --port 8600 curl -ss &#x27;http://192.0.2.8:8600/reservations/all&#x27; -h &quot;authorization: bearer $read_token&quot; macaddr_service_token / macaddr_service_read_token systemd on pi-hole macaddr-reservation-service.service core/reservation_list.py core/wifi_reservations.py test_macaddr_reservation_service.py tests/test_reservation_list.py">
+        <div class="card-head">
+          <div>
+            <h3>Pi-hole Reservation HTTP Service</h3>
+            <div class="path-row">
+              <a class="path-chip" href="macaddr_reservation_service.py">macaddr_reservation_service.py</a>
+              <a class="doc-link" href="docs/macaddr_reservation_service/index.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">Service</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">Pi-hole</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Run on the Pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static IPs over HTTP.</p>
+        <div class="cmds"><div class="cmd-row"><code>sudo python3 macaddr_reservation_service.py --port 8600</code><button class="copy-btn" type="button" data-cmd="sudo python3 macaddr_reservation_service.py --port 8600" title="Copy command">Copy</button></div><div class="cmd-row"><code>curl -sS &#x27;http://192.0.2.8:8600/reservations/all&#x27; -H &quot;Authorization: Bearer $READ_TOKEN&quot;</code><button class="copy-btn" type="button" data-cmd="curl -sS &#x27;http://192.0.2.8:8600/reservations/all&#x27; -H &quot;Authorization: Bearer $READ_TOKEN&quot;" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">MACADDR_SERVICE_TOKEN / MACADDR_SERVICE_READ_TOKEN</span><span class="meta-pill">systemd on Pi-hole</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="macaddr-reservation-service.service">macaddr-reservation-service.service</a><a class="meta-link" href="core/reservation_list.py">core/reservation_list.py</a><a class="meta-link" href="core/wifi_reservations.py">core/wifi_reservations.py</a><a class="meta-link" href="test_macaddr_reservation_service.py">test_macaddr_reservation_service.py</a><a class="meta-link" href="tests/test_reservation_list.py">tests/test_reservation_list.py</a></div>
+      </article>
+
+      <article class="card" id="tool-check_endpoints_page"
+               data-topic="lan"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="endpoints wiki vs reservation diff scripts/check_endpoints_page.py lan, switching &amp; dhcp/dns check whether the endpoints homelab-wiki markdown table matches the live pi-hole reservation service. cli active read-only macos linux ./scripts/check_endpoints_page.py --page ~/dev/homelab-wiki/content/1-infrastructure/endpoints.md macaddr_service_read_token in .env.ai macaddr_service_url or wifi_diag.toml core/reservation_list.py">
+        <div class="card-head">
+          <div>
+            <h3>Endpoints Wiki vs Reservation Diff</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/check_endpoints_page.py">scripts/check_endpoints_page.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Check whether the Endpoints homelab-wiki Markdown table matches the live Pi-hole reservation service.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/check_endpoints_page.py --page ~/dev/homelab-wiki/content/1-Infrastructure/Endpoints.md</code><button class="copy-btn" type="button" data-cmd="./scripts/check_endpoints_page.py --page ~/dev/homelab-wiki/content/1-Infrastructure/Endpoints.md" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">MACADDR_SERVICE_READ_TOKEN in .env.ai</span><span class="meta-pill">MACADDR_SERVICE_URL or wifi_diag.toml</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="core/reservation_list.py">core/reservation_list.py</a></div>
+      </article>
+      </div>
+    </section>
+    <section class="topic-section" data-topic-section="proxmox" id="topic-proxmox">
+      <div class="topic-header">
+        <div>
+          <h2>Proxmox VE &amp; Host Access <span class="topic-count">(5)</span></h2>
+          <p class="topic-summary">Manage Proxmox guests and hypervisor reboots, audit LXC networking, and connect with ephemeral OpenBao SSH certificates.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-pve_ops"
+               data-topic="proxmox"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="proxmox ve guest lifecycle cli scripts/pve_ops.py proxmox ve &amp; host access check guest status or start, cleanly shut down, reboot, or stop a proxmox vm/lxc via the rest api using the least-privilege ai-ops token. cli active mutating macos linux ./scripts/pve_ops.py status 105 ./scripts/pve_ops.py reboot 105 --dry-run ./scripts/pve_ops.py reboot 105 pve_ai_ops_token in .env.ai core/pve_client.py tests/test_pve_ops.py">
+        <div class="card-head">
+          <div>
+            <h3>Proxmox VE Guest Lifecycle CLI</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/pve_ops.py">scripts/pve_ops.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Check guest status or start, cleanly shut down, reboot, or stop a Proxmox VM/LXC via the REST API using the least-privilege ai-ops token.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/pve_ops.py status 105</code><button class="copy-btn" type="button" data-cmd="./scripts/pve_ops.py status 105" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/pve_ops.py reboot 105 --dry-run</code><button class="copy-btn" type="button" data-cmd="./scripts/pve_ops.py reboot 105 --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/pve_ops.py reboot 105</code><button class="copy-btn" type="button" data-cmd="./scripts/pve_ops.py reboot 105" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">PVE_AI_OPS_TOKEN in .env.ai</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="core/pve_client.py">core/pve_client.py</a><a class="meta-link" href="tests/test_pve_ops.py">tests/test_pve_ops.py</a></div>
+      </article>
+
+      <article class="card" id="tool-proxmox_safe_reboot"
+               data-topic="proxmox"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="proxmox hypervisor safe reboot scripts/proxmox_safe_reboot.py proxmox ve &amp; host access shut down every running qemu vm and lxc container in parallel, verify none remain, sync disks, and reboot the proxmox host (with reboot -f fallback if pid 1 is wedged). cli active mutating macos proxmox ./scripts/proxmox_safe_reboot.py --dry-run ./scripts/proxmox_safe_reboot.py --host root@192.0.2.6 --timeout 180 ./scripts/proxmox_safe_reboot.py --local --no-reboot root ssh access to proxmox host (or --local on host) tests/test_proxmox_safe_reboot.py">
+        <div class="card-head">
+          <div>
+            <h3>Proxmox Hypervisor Safe Reboot</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/proxmox_safe_reboot.py">scripts/proxmox_safe_reboot.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Proxmox</span>
+          </div>
+        </div>
+        <p class="when">Shut down every running QEMU VM and LXC container in parallel, verify none remain, sync disks, and reboot the Proxmox host (with reboot -f fallback if PID 1 is wedged).</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/proxmox_safe_reboot.py --dry-run</code><button class="copy-btn" type="button" data-cmd="./scripts/proxmox_safe_reboot.py --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/proxmox_safe_reboot.py --host root@192.0.2.6 --timeout 180</code><button class="copy-btn" type="button" data-cmd="./scripts/proxmox_safe_reboot.py --host root@192.0.2.6 --timeout 180" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/proxmox_safe_reboot.py --local --no-reboot</code><button class="copy-btn" type="button" data-cmd="./scripts/proxmox_safe_reboot.py --local --no-reboot" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">root SSH access to Proxmox host (or --local on host)</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_proxmox_safe_reboot.py">tests/test_proxmox_safe_reboot.py</a></div>
+      </article>
+
+      <article class="card" id="tool-proxmox_net_check"
+               data-topic="proxmox"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="proxmox lxc network checker proxmox_net_check.sh proxmox ve &amp; host access run directly on a proxmox ve host to list each lxc container&#x27;s net0 bridge, vlan, ip, and firewall config across a ctid range. cli active read-only proxmox ./proxmox_net_check.sh ./proxmox_net_check.sh -s 100 -e 250 run on proxmox ve host (/etc/pve/lxc/) ">
+        <div class="card-head">
+          <div>
+            <h3>Proxmox LXC Network Checker</h3>
+            <div class="path-row">
+              <a class="path-chip" href="proxmox_net_check.sh">proxmox_net_check.sh</a>
+              <a class="doc-link" href="docs/proxmox_net_check.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">Proxmox</span>
+          </div>
+        </div>
+        <p class="when">Run directly on a Proxmox VE host to list each LXC container&#x27;s net0 bridge, VLAN, IP, and firewall config across a CTID range.</p>
+        <div class="cmds"><div class="cmd-row"><code>./proxmox_net_check.sh</code><button class="copy-btn" type="button" data-cmd="./proxmox_net_check.sh" title="Copy command">Copy</button></div><div class="cmd-row"><code>./proxmox_net_check.sh -s 100 -e 250</code><button class="copy-btn" type="button" data-cmd="./proxmox_net_check.sh -s 100 -e 250" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">Run on Proxmox VE host (/etc/pve/lxc/)</span></div>
+        
+      </article>
+
+      <article class="card" id="tool-ai_ops_ro_ssh"
+               data-topic="proxmox"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="read-only ssh via openbao ca scripts/ai_ops_ro_ssh.py proxmox ve &amp; host access run read-only diagnostic commands on managed linux hosts as ai-ops-ro using a short-lived (15 min) openbao ssh ca certificate. cli active read-only macos linux ./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 --dry-run ./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 -- journalctl -n 20 --no-pager bao_ssh_role_id and bao_ssh_secret_id in .env.ai openbao reachable tests/test_ai_ops_ro_ssh.py">
+        <div class="card-head">
+          <div>
+            <h3>Read-Only SSH via OpenBao CA</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/ai_ops_ro_ssh.py">scripts/ai_ops_ro_ssh.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Run read-only diagnostic commands on managed Linux hosts as ai-ops-ro using a short-lived (15 min) OpenBao SSH CA certificate.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 --dry-run</code><button class="copy-btn" type="button" data-cmd="./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 -- journalctl -n 20 --no-pager</code><button class="copy-btn" type="button" data-cmd="./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 -- journalctl -n 20 --no-pager" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">BAO_SSH_ROLE_ID and BAO_SSH_SECRET_ID in .env.ai</span><span class="meta-pill">OpenBao reachable</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_ai_ops_ro_ssh.py">tests/test_ai_ops_ro_ssh.py</a></div>
+      </article>
+
+      <article class="card" id="tool-install_ai_ops_ro"
+               data-topic="proxmox"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="read-only account &amp; ca installer scripts/install_ai_ops_ro.sh proxmox ve &amp; host access provision or audit the locked-password ai-ops-ro account, openbao ssh user ca trust, and sudo docker logs rule across target linux hosts. cli active mutating macos linux ./scripts/install_ai_ops_ro.sh --dry-run ./scripts/install_ai_ops_ro.sh --host 192.0.2.23 --admin-user adminuser --sudo admin ssh access to target linux hosts openbao ssh ca pubkey tests/test_ai_ops_ro_ssh.py">
+        <div class="card-head">
+          <div>
+            <h3>Read-Only Account &amp; CA Installer</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/install_ai_ops_ro.sh">scripts/install_ai_ops_ro.sh</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Provision or audit the locked-password ai-ops-ro account, OpenBao SSH User CA trust, and sudo docker logs rule across target Linux hosts.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/install_ai_ops_ro.sh --dry-run</code><button class="copy-btn" type="button" data-cmd="./scripts/install_ai_ops_ro.sh --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/install_ai_ops_ro.sh --host 192.0.2.23 --admin-user adminuser --sudo</code><button class="copy-btn" type="button" data-cmd="./scripts/install_ai_ops_ro.sh --host 192.0.2.23 --admin-user adminuser --sudo" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">Admin SSH access to target Linux hosts</span><span class="meta-pill">OpenBao SSH CA pubkey</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_ai_ops_ro_ssh.py">tests/test_ai_ops_ro_ssh.py</a></div>
+      </article>
+      </div>
+    </section>
+    <section class="topic-section" data-topic-section="monitoring" id="topic-monitoring">
+      <div class="topic-header">
+        <div>
+          <h2>Monitoring &amp; Alerting <span class="topic-count">(4)</span></h2>
+          <p class="topic-summary">Inspect Uptime Kuma status headlessly and run push monitors for ASUS APs and Tvheadend.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-kuma_status"
+               data-topic="monitoring"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="uptime kuma headless status scripts/kuma_status.py monitoring &amp; alerting check uptime kuma monitor states, latencies, and active incidents from the terminal or scripts without opening the web ui. cli active read-only macos linux ./scripts/kuma_status.py --url http://192.0.2.23:3001 check ./scripts/kuma_status.py --url http://192.0.2.23:3001 monitors ./scripts/kuma_status.py --url http://192.0.2.23:3001 incidents kuma_username / kuma_password or api key core/kuma_client.py tests/test_kuma_client.py">
+        <div class="card-head">
+          <div>
+            <h3>Uptime Kuma Headless Status</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/kuma_status.py">scripts/kuma_status.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Check Uptime Kuma monitor states, latencies, and active incidents from the terminal or scripts without opening the web UI.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/kuma_status.py --url http://192.0.2.23:3001 check</code><button class="copy-btn" type="button" data-cmd="./scripts/kuma_status.py --url http://192.0.2.23:3001 check" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/kuma_status.py --url http://192.0.2.23:3001 monitors</code><button class="copy-btn" type="button" data-cmd="./scripts/kuma_status.py --url http://192.0.2.23:3001 monitors" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/kuma_status.py --url http://192.0.2.23:3001 incidents</code><button class="copy-btn" type="button" data-cmd="./scripts/kuma_status.py --url http://192.0.2.23:3001 incidents" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">KUMA_USERNAME / KUMA_PASSWORD or API key</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="core/kuma_client.py">core/kuma_client.py</a><a class="meta-link" href="tests/test_kuma_client.py">tests/test_kuma_client.py</a></div>
+      </article>
+
+      <article class="card" id="tool-asus_ap_kuma_monitor"
+               data-topic="monitoring"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="monitor"
+               data-search="asus ap kuma health monitor asus_ap_kuma_monitor.sh monitoring &amp; alerting check asus rt-ax1800s aps over ssh for 1 gbps link drops, switch-port crc errors, and radio/ssid state, and push heartbeats to uptime kuma. monitor active read-only macos linux ./asus_ap_kuma_monitor.sh --dry-run ./asus_ap_kuma_monitor.sh asus_ap_list / asus_ap_ssh_user / kuma_url in .env ssh key test_asus_ap_kuma_monitor.py">
+        <div class="card-head">
+          <div>
+            <h3>ASUS AP Kuma Health Monitor</h3>
+            <div class="path-row">
+              <a class="path-chip" href="asus_ap_kuma_monitor.sh">asus_ap_kuma_monitor.sh</a>
+              <a class="doc-link" href="asus_ap_kuma_monitor.md" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">Monitor</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Check ASUS RT-AX1800S APs over SSH for 1 Gbps link drops, switch-port CRC errors, and radio/SSID state, and push heartbeats to Uptime Kuma.</p>
+        <div class="cmds"><div class="cmd-row"><code>./asus_ap_kuma_monitor.sh --dry-run</code><button class="copy-btn" type="button" data-cmd="./asus_ap_kuma_monitor.sh --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./asus_ap_kuma_monitor.sh</code><button class="copy-btn" type="button" data-cmd="./asus_ap_kuma_monitor.sh" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">ASUS_AP_LIST / ASUS_AP_SSH_USER / KUMA_URL in .env</span><span class="meta-pill">SSH key</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_asus_ap_kuma_monitor.py">test_asus_ap_kuma_monitor.py</a></div>
+      </article>
+
+      <article class="card" id="tool-tvh_kuma_monitor"
+               data-topic="monitoring"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="service"
+               data-search="tvheadend uptime kuma monitor tvh_kuma_monitor.sh monitoring &amp; alerting run as a systemd daemon on the tvheadend host to stream journalctl errors to uptime kuma and route recording failures to email. service active read-only linux ./tvh_kuma_monitor.sh --help journalctl -u tvh-monitor -f kuma_url in /usr/local/bin/.env tvh-monitor.service tvh-monitor.service tvh_recording_mail.py">
+        <div class="card-head">
+          <div>
+            <h3>Tvheadend Uptime Kuma Monitor</h3>
+            <div class="path-row">
+              <a class="path-chip" href="tvh_kuma_monitor.sh">tvh_kuma_monitor.sh</a>
+              <a class="doc-link" href="docs/tvh_kuma_monitor.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">Service</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Run as a systemd daemon on the Tvheadend host to stream journalctl errors to Uptime Kuma and route recording failures to email.</p>
+        <div class="cmds"><div class="cmd-row"><code>./tvh_kuma_monitor.sh --help</code><button class="copy-btn" type="button" data-cmd="./tvh_kuma_monitor.sh --help" title="Copy command">Copy</button></div><div class="cmd-row"><code>journalctl -u tvh-monitor -f</code><button class="copy-btn" type="button" data-cmd="journalctl -u tvh-monitor -f" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">KUMA_URL in /usr/local/bin/.env</span><span class="meta-pill">tvh-monitor.service</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tvh-monitor.service">tvh-monitor.service</a><a class="meta-link" href="tvh_recording_mail.py">tvh_recording_mail.py</a></div>
+      </article>
+
+      <article class="card" id="tool-tvh_recording_mail"
+               data-topic="monitoring"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="helper cli"
+               data-search="tvheadend recording failure mailer tvh_recording_mail.py monitoring &amp; alerting called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;recording unable to start&#x27; alerts via smtp instead of paging kuma down. helper cli active mutating linux python3 tvh_recording_mail.py --check python3 tvh_recording_mail.py --line &#x27;dvr: recording unable to start: &quot;show&quot;: no assigned adapters&#x27; --dry-run smtp_username and smtp_password in /usr/local/bin/.env test_tvh_recording_mail.py">
+        <div class="card-head">
+          <div>
+            <h3>Tvheadend Recording Failure Mailer</h3>
+            <div class="path-row">
+              <a class="path-chip" href="tvh_recording_mail.py">tvh_recording_mail.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">Helper CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;Recording unable to start&#x27; alerts via SMTP instead of paging Kuma down.</p>
+        <div class="cmds"><div class="cmd-row"><code>python3 tvh_recording_mail.py --check</code><button class="copy-btn" type="button" data-cmd="python3 tvh_recording_mail.py --check" title="Copy command">Copy</button></div><div class="cmd-row"><code>python3 tvh_recording_mail.py --line &#x27;dvr: Recording unable to start: &quot;Show&quot;: No assigned adapters&#x27; --dry-run</code><button class="copy-btn" type="button" data-cmd="python3 tvh_recording_mail.py --line &#x27;dvr: Recording unable to start: &quot;Show&quot;: No assigned adapters&#x27; --dry-run" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">SMTP_USERNAME and SMTP_PASSWORD in /usr/local/bin/.env</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_tvh_recording_mail.py">test_tvh_recording_mail.py</a></div>
+      </article>
+      </div>
+    </section>
+    <section class="topic-section" data-topic-section="storage_iot" id="topic-storage_iot">
+      <div class="topic-header">
+        <div>
+          <h2>Storage, Backup &amp; IoT <span class="topic-count">(3)</span></h2>
+          <p class="topic-summary">Administer Garage S3 object storage, batch-configure Tasmota plugs, and restore legacy restic backups.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-garage_tui"
+               data-topic="storage_iot"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="tui"
+               data-search="garage s3 admin dashboard garage_tui.py storage, backup &amp; iot inspect garage s3 cluster layout, buckets, keys, workers, blocks, and nodes in a textual tui (read-only unless --allow-writes is passed). tui active read-only macos linux ./garage_tui.py ./garage_tui.py --allow-writes --dry-run ./garage_tui.py --print-scope read textual garage admin api v2 url and token garage_tui_app.py garage_tui_launch.sh garage_client.py fake_garage_server.py test_garage_client.py test_garage_tui_app.py">
+        <div class="card-head">
+          <div>
+            <h3>Garage S3 Admin Dashboard</h3>
+            <div class="path-row">
+              <a class="path-chip" href="garage_tui.py">garage_tui.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">TUI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Inspect Garage S3 cluster layout, buckets, keys, workers, blocks, and nodes in a Textual TUI (read-only unless --allow-writes is passed).</p>
+        <div class="cmds"><div class="cmd-row"><code>./garage_tui.py</code><button class="copy-btn" type="button" data-cmd="./garage_tui.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./garage_tui.py --allow-writes --dry-run</code><button class="copy-btn" type="button" data-cmd="./garage_tui.py --allow-writes --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./garage_tui.py --print-scope read</code><button class="copy-btn" type="button" data-cmd="./garage_tui.py --print-scope read" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">textual</span><span class="meta-pill">Garage admin API v2 URL and token</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="garage_tui_app.py">garage_tui_app.py</a><a class="meta-link" href="garage_tui_launch.sh">garage_tui_launch.sh</a><a class="meta-link" href="garage_client.py">garage_client.py</a><a class="meta-link" href="fake_garage_server.py">fake_garage_server.py</a><a class="meta-link" href="test_garage_client.py">test_garage_client.py</a><a class="meta-link" href="test_garage_tui_app.py">test_garage_tui_app.py</a></div>
+      </article>
+
+      <article class="card" id="tool-tasmota_update"
+               data-topic="storage_iot"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="tui / cli"
+               data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnet for tasmota smart plugs, inspect firmware/power/mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27; http access to tasmota devices on local subnet test_tasmota_update.py">
+        <div class="card-head">
+          <div>
+            <h3>Tasmota Fleet Manager &amp; OTA</h3>
+            <div class="path-row">
+              <a class="path-chip" href="tasmota_update.py">tasmota_update.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">TUI / CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates.</p>
+        <div class="cmds"><div class="cmd-row"><code>./tasmota_update.py</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./tasmota_update.py --all --emulation 0 --dry-run</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py --all --emulation 0 --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;TelePeriod 60&#x27;</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;TelePeriod 60&#x27;" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">HTTP access to Tasmota devices on local subnet</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="test_tasmota_update.py">test_tasmota_update.py</a></div>
+      </article>
+
+      <article class="card" id="tool-hosted_backup"
+               data-topic="storage_iot"
+               data-status="retired"
+               data-safety="mutating"
+               data-kind="cli / timer"
+               data-search="hosted app restic backup hosted_backup.py storage, backup &amp; iot superseded by proxmox backup server (pbs) for primary backups. kept in repo for listing and restoring existing restic app snapshots. cli / timer retired mutating linux hosted-backup list example-app hosted-backup restore example-app --snapshot latest --target /tmp/restore-test hosted-backup run --dry-run restic binary /etc/hosted-backup/backup.env hosted-backup.service hosted-backup.timer hosted-backup-maintenance.service hosted-backup-maintenance.timer test_hosted_backup.py">
+        <div class="card-head">
+          <div>
+            <h3>Hosted App Restic Backup</h3>
+            <div class="path-row">
+              <a class="path-chip" href="hosted_backup.py">hosted_backup.py</a>
+              <a class="doc-link" href="docs/hosted_backup.rst" title="Open documentation">Docs</a>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI / Timer</span>
+            <span class="badge badge-mutating">Changes State</span>
+            <span class="badge badge-retired">Retired</span>
+            <span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Superseded by Proxmox Backup Server (PBS) for primary backups. Kept in repo for listing and restoring existing restic app snapshots.</p>
+        <div class="cmds"><div class="cmd-row"><code>hosted-backup list example-app</code><button class="copy-btn" type="button" data-cmd="hosted-backup list example-app" title="Copy command">Copy</button></div><div class="cmd-row"><code>hosted-backup restore example-app --snapshot latest --target /tmp/restore-test</code><button class="copy-btn" type="button" data-cmd="hosted-backup restore example-app --snapshot latest --target /tmp/restore-test" title="Copy command">Copy</button></div><div class="cmd-row"><code>hosted-backup run --dry-run</code><button class="copy-btn" type="button" data-cmd="hosted-backup run --dry-run" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">restic binary</span><span class="meta-pill">/etc/hosted-backup/backup.env</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="hosted-backup.service">hosted-backup.service</a><a class="meta-link" href="hosted-backup.timer">hosted-backup.timer</a><a class="meta-link" href="hosted-backup-maintenance.service">hosted-backup-maintenance.service</a><a class="meta-link" href="hosted-backup-maintenance.timer">hosted-backup-maintenance.timer</a><a class="meta-link" href="test_hosted_backup.py">test_hosted_backup.py</a></div>
+      </article>
+      </div>
+    </section>
+    <section class="topic-section" data-topic-section="repo_demos" id="topic-repo_demos">
+      <div class="topic-header">
+        <div>
+          <h2>Catalog &amp; Demos <span class="topic-count">(2)</span></h2>
+          <p class="topic-summary">Repository tooling and demonstration scripts.</p>
+        </div>
+      </div>
+      <div class="card-grid">
+        
+      <article class="card" id="tool-build_tool_directory"
+               data-topic="repo_demos"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="html tool directory builder scripts/build_tool_directory.py catalog &amp; demos regenerate tools.html from tools_catalog.toml after adding or updating repository tools, or verify they are in sync with --check. cli active mutating macos linux ./scripts/build_tool_directory.py ./scripts/build_tool_directory.py --check python 3.11+ standard library tools_catalog.toml tests/test_tool_directory.py">
+        <div class="card-head">
+          <div>
+            <h3>HTML Tool Directory Builder</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/build_tool_directory.py">scripts/build_tool_directory.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Regenerate tools.html from tools_catalog.toml after adding or updating repository tools, or verify they are in sync with --check.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/build_tool_directory.py</code><button class="copy-btn" type="button" data-cmd="./scripts/build_tool_directory.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/build_tool_directory.py --check</code><button class="copy-btn" type="button" data-cmd="./scripts/build_tool_directory.py --check" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">Python 3.11+ standard library</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tools_catalog.toml">tools_catalog.toml</a><a class="meta-link" href="tests/test_tool_directory.py">tests/test_tool_directory.py</a></div>
+      </article>
+
+      <article class="card" id="tool-callabryn_bot_runner"
+               data-topic="repo_demos"
+               data-status="demo"
+               data-safety="read-only"
+               data-kind="demo"
+               data-search="callabryn bot team demo scripts/callabryn_bot_runner.py catalog &amp; demos demonstration cli showcasing the callabryn tier-3 bot persona workflow; not an operational homelab tool. demo demo read-only macos linux ./scripts/callabryn_bot_runner.py --tier3-swarm python 3 ">
+        <div class="card-head">
+          <div>
+            <h3>Callabryn Bot Team Demo</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/callabryn_bot_runner.py">scripts/callabryn_bot_runner.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">Demo</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            <span class="badge badge-demo">Demo</span>
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Demonstration CLI showcasing the Callabryn Tier-3 bot persona workflow; not an operational homelab tool.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/callabryn_bot_runner.py --tier3-swarm</code><button class="copy-btn" type="button" data-cmd="./scripts/callabryn_bot_runner.py --tier3-swarm" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">Python 3</span></div>
+        
+      </article>
+      </div>
+    </section>
+    </main>
+
+    <div id="table-view" class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Topic</th>
+            <th>Kind</th>
+            <th>Platforms</th>
+            <th>When to use</th>
+            <th>Example</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="wi-fi device locator scripts/wifi_locate.py wi-fi &amp; link diagnostics check which access point or extender a specific device (or this computer) is connected to right now, plus its rssi, band, channel, and link rate. cli active read-only macos linux ./scripts/wifi_locate.py ./scripts/wifi_locate.py my-laptop ./scripts/wifi_locate.py --all ./scripts/wifi_locate.py --no-ssh">
+            <td><strong>Wi-Fi Device Locator</strong><br><a class="path-chip" href="scripts/wifi_locate.py">scripts/wifi_locate.py</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Check which access point or extender a specific device (or this computer) is connected to right now, plus its RSSI, band, channel, and link rate.</td>
+            <td><code>./scripts/wifi_locate.py</code></td>
+          </tr>
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="multi-vendor ap client survey wifi_ap_survey.py wi-fi &amp; link diagnostics print a full table or json dump of every wireless client across asus, verizon cr1000a/e3200, netgear, unifi, openwrt, tp-link, and mikrotik aps. cli active read-only macos linux ./wifi_ap_survey.py ./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2 ./wifi_ap_survey.py --json">
+            <td><strong>Multi-Vendor AP Client Survey</strong><br><a class="path-chip" href="wifi_ap_survey.py">wifi_ap_survey.py</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Print a full table or JSON dump of every wireless client across ASUS, Verizon CR1000A/E3200, Netgear, UniFi, OpenWrt, TP-Link, and MikroTik APs.</td>
+            <td><code>./wifi_ap_survey.py</code></td>
+          </tr>
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="tui / cli"
+              data-search="wi-fi contention &amp; channel diagnostics wifi_diag.py wi-fi &amp; link diagnostics diagnose why wi-fi stalls or drops packets when signal looks strong: channel overlap, duplicate ssids, failed-packet rate, and multi-target spot ping tests. tui / cli active read-only macos linux ./wifi_diag.py ./wifi_diag.py --spot-test ./wifi_diag.py --report ./wifi_diag.py --dry-run">
+            <td><strong>Wi-Fi Contention &amp; Channel Diagnostics</strong><br><a class="path-chip" href="wifi_diag.py">wifi_diag.py</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>TUI / CLI</td>
+            <td>macOS, Linux</td>
+            <td>Diagnose why Wi-Fi stalls or drops packets when signal looks strong: channel overlap, duplicate SSIDs, failed-packet rate, and multi-target spot ping tests.</td>
+            <td><code>./wifi_diag.py</code></td>
+          </tr>
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="live wi-fi rssi dashboard check_wifi.sh wi-fi &amp; link diagnostics watch this computer&#x27;s wi-fi signal strength (dbm) live once per second with min/max/mean/median/stddev stats while walking rooms or testing ap placement. cli active read-only macos linux windows sudo ./check_wifi.sh ./check_wifi.sh">
+            <td><strong>Live Wi-Fi RSSI Dashboard</strong><br><a class="path-chip" href="check_wifi.sh">check_wifi.sh</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>macOS, Linux, Windows</td>
+            <td>Watch this computer&#x27;s Wi-Fi signal strength (dBm) live once per second with min/max/mean/median/stddev stats while walking rooms or testing AP placement.</td>
+            <td><code>sudo ./check_wifi.sh</code></td>
+          </tr>
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="macos smb &amp; wi-fi snr monitor monitor_smb.sh wi-fi &amp; link diagnostics watch mounted smb share reconnect counts side-by-side with wi-fi rssi/noise/snr to confirm if wi-fi drops are causing smb disconnects. cli active read-only macos ./monitor_smb.sh">
+            <td><strong>macOS SMB &amp; Wi-Fi SNR Monitor</strong><br><a class="path-chip" href="monitor_smb.sh">monitor_smb.sh</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>macOS</td>
+            <td>Watch mounted SMB share reconnect counts side-by-side with Wi-Fi RSSI/noise/SNR to confirm if Wi-Fi drops are causing SMB disconnects.</td>
+            <td><code>./monitor_smb.sh</code></td>
+          </tr>
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="high-precision latency tester check_latency.py wi-fi &amp; link diagnostics run rapid-interval icmp pings (default 0.2s) over several minutes to catch brief packet-loss spikes that 1-ping/sec checks miss. cli active read-only macos linux python3 check_latency.py python3 check_latency.py -d 5 -t 1.1.1.1 -i 0.5">
+            <td><strong>High-Precision Latency Tester</strong><br><a class="path-chip" href="check_latency.py">check_latency.py</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Run rapid-interval ICMP pings (default 0.2s) over several minutes to catch brief packet-loss spikes that 1-ping/sec checks miss.</td>
+            <td><code>python3 check_latency.py</code></td>
+          </tr>
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="windows latency &amp; jitter tester check_latency_win.ps1 wi-fi &amp; link diagnostics measure ping packet loss, min/avg/max latency, and jitter from windows powershell and write a timestamped report to the desktop. cli active read-only windows .\check_latency_win.ps1 .\check_latency_win.ps1 -targethost 1.1.1.1 -durationminutes 15">
+            <td><strong>Windows Latency &amp; Jitter Tester</strong><br><a class="path-chip" href="check_latency_win.ps1">check_latency_win.ps1</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>Windows</td>
+            <td>Measure ping packet loss, min/avg/max latency, and jitter from Windows PowerShell and write a timestamped report to the Desktop.</td>
+            <td><code>.\check_latency_win.ps1</code></td>
+          </tr>
+          <tr data-topic="lan" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="subnet arp &amp; nmap inventory scanner network_scanner.py lan, switching &amp; dhcp/dns audit every live host on the local /24 subnet (mac, ip, os, vendor, open ssh/http), export csv, or --watch for newly arriving devices. cli active read-only macos linux ./network_scanner.py ./network_scanner.py 192.0.2.0/24 --export ./network_scanner.py --watch --interval 15">
+            <td><strong>Subnet ARP &amp; Nmap Inventory Scanner</strong><br><a class="path-chip" href="network_scanner.py">network_scanner.py</a></td>
+            <td>LAN, Switching &amp; DHCP/DNS</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Audit every live host on the local /24 subnet (MAC, IP, OS, vendor, open SSH/HTTP), export CSV, or --watch for newly arriving devices.</td>
+            <td><code>./network_scanner.py</code></td>
+          </tr>
+          <tr data-topic="lan" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="zyxel gs1900 switch snmp audit scripts/zyxel_snmp_audit.py lan, switching &amp; dhcp/dns inspect zyxel gs1900-16 switch firmware, port link speeds, vlans, error counters, and which known devices appear on each port. cli active read-only macos linux ./scripts/zyxel_snmp_audit.py --host 192.0.2.9 ./scripts/zyxel_snmp_audit.py --host 192.0.2.9 --expect-firmware &#x27;v2.90(aahj.4)&#x27;">
+            <td><strong>Zyxel GS1900 Switch SNMP Audit</strong><br><a class="path-chip" href="scripts/zyxel_snmp_audit.py">scripts/zyxel_snmp_audit.py</a></td>
+            <td>LAN, Switching &amp; DHCP/DNS</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Inspect Zyxel GS1900-16 switch firmware, port link speeds, VLANs, error counters, and which known devices appear on each port.</td>
+            <td><code>./scripts/zyxel_snmp_audit.py --host 192.0.2.9</code></td>
+          </tr>
+          <tr data-topic="lan" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="pi-hole v6 reservation importer pihole_importer.py lan, switching &amp; dhcp/dns validate and bulk-import mac,ip,hostname reservations into pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and ftl restart. cli active mutating pi-hole linux sudo python3 pihole_importer.py ./macaddr.txt --audit sudo python3 pihole_importer.py ./macaddr.txt sudo python3 pihole_importer.py --export">
+            <td><strong>Pi-hole v6 Reservation Importer</strong><br><a class="path-chip" href="pihole_importer.py">pihole_importer.py</a></td>
+            <td>LAN, Switching &amp; DHCP/DNS</td>
+            <td>CLI</td>
+            <td>Pi-hole, Linux</td>
+            <td>Validate and bulk-import MAC,IP,Hostname reservations into Pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and FTL restart.</td>
+            <td><code>sudo python3 pihole_importer.py ./macaddr.txt --audit</code></td>
+          </tr>
+          <tr data-topic="lan" data-status="active"
+              data-safety="mutating" data-kind="service"
+              data-search="pi-hole reservation http service macaddr_reservation_service.py lan, switching &amp; dhcp/dns run on the pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static ips over http. service active mutating pi-hole linux sudo python3 macaddr_reservation_service.py --port 8600 curl -ss &#x27;http://192.0.2.8:8600/reservations/all&#x27; -h &quot;authorization: bearer $read_token&quot;">
+            <td><strong>Pi-hole Reservation HTTP Service</strong><br><a class="path-chip" href="macaddr_reservation_service.py">macaddr_reservation_service.py</a></td>
+            <td>LAN, Switching &amp; DHCP/DNS</td>
+            <td>Service</td>
+            <td>Pi-hole, Linux</td>
+            <td>Run on the Pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static IPs over HTTP.</td>
+            <td><code>sudo python3 macaddr_reservation_service.py --port 8600</code></td>
+          </tr>
+          <tr data-topic="lan" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="endpoints wiki vs reservation diff scripts/check_endpoints_page.py lan, switching &amp; dhcp/dns check whether the endpoints homelab-wiki markdown table matches the live pi-hole reservation service. cli active read-only macos linux ./scripts/check_endpoints_page.py --page ~/dev/homelab-wiki/content/1-infrastructure/endpoints.md">
+            <td><strong>Endpoints Wiki vs Reservation Diff</strong><br><a class="path-chip" href="scripts/check_endpoints_page.py">scripts/check_endpoints_page.py</a></td>
+            <td>LAN, Switching &amp; DHCP/DNS</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Check whether the Endpoints homelab-wiki Markdown table matches the live Pi-hole reservation service.</td>
+            <td><code>./scripts/check_endpoints_page.py --page ~/dev/homelab-wiki/content/1-Infrastructure/Endpoints.md</code></td>
+          </tr>
+          <tr data-topic="proxmox" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="proxmox ve guest lifecycle cli scripts/pve_ops.py proxmox ve &amp; host access check guest status or start, cleanly shut down, reboot, or stop a proxmox vm/lxc via the rest api using the least-privilege ai-ops token. cli active mutating macos linux ./scripts/pve_ops.py status 105 ./scripts/pve_ops.py reboot 105 --dry-run ./scripts/pve_ops.py reboot 105">
+            <td><strong>Proxmox VE Guest Lifecycle CLI</strong><br><a class="path-chip" href="scripts/pve_ops.py">scripts/pve_ops.py</a></td>
+            <td>Proxmox VE &amp; Host Access</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Check guest status or start, cleanly shut down, reboot, or stop a Proxmox VM/LXC via the REST API using the least-privilege ai-ops token.</td>
+            <td><code>./scripts/pve_ops.py status 105</code></td>
+          </tr>
+          <tr data-topic="proxmox" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="proxmox hypervisor safe reboot scripts/proxmox_safe_reboot.py proxmox ve &amp; host access shut down every running qemu vm and lxc container in parallel, verify none remain, sync disks, and reboot the proxmox host (with reboot -f fallback if pid 1 is wedged). cli active mutating macos proxmox ./scripts/proxmox_safe_reboot.py --dry-run ./scripts/proxmox_safe_reboot.py --host root@192.0.2.6 --timeout 180 ./scripts/proxmox_safe_reboot.py --local --no-reboot">
+            <td><strong>Proxmox Hypervisor Safe Reboot</strong><br><a class="path-chip" href="scripts/proxmox_safe_reboot.py">scripts/proxmox_safe_reboot.py</a></td>
+            <td>Proxmox VE &amp; Host Access</td>
+            <td>CLI</td>
+            <td>macOS, Proxmox</td>
+            <td>Shut down every running QEMU VM and LXC container in parallel, verify none remain, sync disks, and reboot the Proxmox host (with reboot -f fallback if PID 1 is wedged).</td>
+            <td><code>./scripts/proxmox_safe_reboot.py --dry-run</code></td>
+          </tr>
+          <tr data-topic="proxmox" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="proxmox lxc network checker proxmox_net_check.sh proxmox ve &amp; host access run directly on a proxmox ve host to list each lxc container&#x27;s net0 bridge, vlan, ip, and firewall config across a ctid range. cli active read-only proxmox ./proxmox_net_check.sh ./proxmox_net_check.sh -s 100 -e 250">
+            <td><strong>Proxmox LXC Network Checker</strong><br><a class="path-chip" href="proxmox_net_check.sh">proxmox_net_check.sh</a></td>
+            <td>Proxmox VE &amp; Host Access</td>
+            <td>CLI</td>
+            <td>Proxmox</td>
+            <td>Run directly on a Proxmox VE host to list each LXC container&#x27;s net0 bridge, VLAN, IP, and firewall config across a CTID range.</td>
+            <td><code>./proxmox_net_check.sh</code></td>
+          </tr>
+          <tr data-topic="proxmox" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="read-only ssh via openbao ca scripts/ai_ops_ro_ssh.py proxmox ve &amp; host access run read-only diagnostic commands on managed linux hosts as ai-ops-ro using a short-lived (15 min) openbao ssh ca certificate. cli active read-only macos linux ./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 --dry-run ./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 -- journalctl -n 20 --no-pager">
+            <td><strong>Read-Only SSH via OpenBao CA</strong><br><a class="path-chip" href="scripts/ai_ops_ro_ssh.py">scripts/ai_ops_ro_ssh.py</a></td>
+            <td>Proxmox VE &amp; Host Access</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Run read-only diagnostic commands on managed Linux hosts as ai-ops-ro using a short-lived (15 min) OpenBao SSH CA certificate.</td>
+            <td><code>./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 --dry-run</code></td>
+          </tr>
+          <tr data-topic="proxmox" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="read-only account &amp; ca installer scripts/install_ai_ops_ro.sh proxmox ve &amp; host access provision or audit the locked-password ai-ops-ro account, openbao ssh user ca trust, and sudo docker logs rule across target linux hosts. cli active mutating macos linux ./scripts/install_ai_ops_ro.sh --dry-run ./scripts/install_ai_ops_ro.sh --host 192.0.2.23 --admin-user adminuser --sudo">
+            <td><strong>Read-Only Account &amp; CA Installer</strong><br><a class="path-chip" href="scripts/install_ai_ops_ro.sh">scripts/install_ai_ops_ro.sh</a></td>
+            <td>Proxmox VE &amp; Host Access</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Provision or audit the locked-password ai-ops-ro account, OpenBao SSH User CA trust, and sudo docker logs rule across target Linux hosts.</td>
+            <td><code>./scripts/install_ai_ops_ro.sh --dry-run</code></td>
+          </tr>
+          <tr data-topic="monitoring" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="uptime kuma headless status scripts/kuma_status.py monitoring &amp; alerting check uptime kuma monitor states, latencies, and active incidents from the terminal or scripts without opening the web ui. cli active read-only macos linux ./scripts/kuma_status.py --url http://192.0.2.23:3001 check ./scripts/kuma_status.py --url http://192.0.2.23:3001 monitors ./scripts/kuma_status.py --url http://192.0.2.23:3001 incidents">
+            <td><strong>Uptime Kuma Headless Status</strong><br><a class="path-chip" href="scripts/kuma_status.py">scripts/kuma_status.py</a></td>
+            <td>Monitoring &amp; Alerting</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Check Uptime Kuma monitor states, latencies, and active incidents from the terminal or scripts without opening the web UI.</td>
+            <td><code>./scripts/kuma_status.py --url http://192.0.2.23:3001 check</code></td>
+          </tr>
+          <tr data-topic="monitoring" data-status="active"
+              data-safety="read-only" data-kind="monitor"
+              data-search="asus ap kuma health monitor asus_ap_kuma_monitor.sh monitoring &amp; alerting check asus rt-ax1800s aps over ssh for 1 gbps link drops, switch-port crc errors, and radio/ssid state, and push heartbeats to uptime kuma. monitor active read-only macos linux ./asus_ap_kuma_monitor.sh --dry-run ./asus_ap_kuma_monitor.sh">
+            <td><strong>ASUS AP Kuma Health Monitor</strong><br><a class="path-chip" href="asus_ap_kuma_monitor.sh">asus_ap_kuma_monitor.sh</a></td>
+            <td>Monitoring &amp; Alerting</td>
+            <td>Monitor</td>
+            <td>macOS, Linux</td>
+            <td>Check ASUS RT-AX1800S APs over SSH for 1 Gbps link drops, switch-port CRC errors, and radio/SSID state, and push heartbeats to Uptime Kuma.</td>
+            <td><code>./asus_ap_kuma_monitor.sh --dry-run</code></td>
+          </tr>
+          <tr data-topic="monitoring" data-status="active"
+              data-safety="read-only" data-kind="service"
+              data-search="tvheadend uptime kuma monitor tvh_kuma_monitor.sh monitoring &amp; alerting run as a systemd daemon on the tvheadend host to stream journalctl errors to uptime kuma and route recording failures to email. service active read-only linux ./tvh_kuma_monitor.sh --help journalctl -u tvh-monitor -f">
+            <td><strong>Tvheadend Uptime Kuma Monitor</strong><br><a class="path-chip" href="tvh_kuma_monitor.sh">tvh_kuma_monitor.sh</a></td>
+            <td>Monitoring &amp; Alerting</td>
+            <td>Service</td>
+            <td>Linux</td>
+            <td>Run as a systemd daemon on the Tvheadend host to stream journalctl errors to Uptime Kuma and route recording failures to email.</td>
+            <td><code>./tvh_kuma_monitor.sh --help</code></td>
+          </tr>
+          <tr data-topic="monitoring" data-status="active"
+              data-safety="mutating" data-kind="helper cli"
+              data-search="tvheadend recording failure mailer tvh_recording_mail.py monitoring &amp; alerting called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;recording unable to start&#x27; alerts via smtp instead of paging kuma down. helper cli active mutating linux python3 tvh_recording_mail.py --check python3 tvh_recording_mail.py --line &#x27;dvr: recording unable to start: &quot;show&quot;: no assigned adapters&#x27; --dry-run">
+            <td><strong>Tvheadend Recording Failure Mailer</strong><br><a class="path-chip" href="tvh_recording_mail.py">tvh_recording_mail.py</a></td>
+            <td>Monitoring &amp; Alerting</td>
+            <td>Helper CLI</td>
+            <td>Linux</td>
+            <td>Called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;Recording unable to start&#x27; alerts via SMTP instead of paging Kuma down.</td>
+            <td><code>python3 tvh_recording_mail.py --check</code></td>
+          </tr>
+          <tr data-topic="storage_iot" data-status="active"
+              data-safety="read-only" data-kind="tui"
+              data-search="garage s3 admin dashboard garage_tui.py storage, backup &amp; iot inspect garage s3 cluster layout, buckets, keys, workers, blocks, and nodes in a textual tui (read-only unless --allow-writes is passed). tui active read-only macos linux ./garage_tui.py ./garage_tui.py --allow-writes --dry-run ./garage_tui.py --print-scope read">
+            <td><strong>Garage S3 Admin Dashboard</strong><br><a class="path-chip" href="garage_tui.py">garage_tui.py</a></td>
+            <td>Storage, Backup &amp; IoT</td>
+            <td>TUI</td>
+            <td>macOS, Linux</td>
+            <td>Inspect Garage S3 cluster layout, buckets, keys, workers, blocks, and nodes in a Textual TUI (read-only unless --allow-writes is passed).</td>
+            <td><code>./garage_tui.py</code></td>
+          </tr>
+          <tr data-topic="storage_iot" data-status="active"
+              data-safety="mutating" data-kind="tui / cli"
+              data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnet for tasmota smart plugs, inspect firmware/power/mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27;">
+            <td><strong>Tasmota Fleet Manager &amp; OTA</strong><br><a class="path-chip" href="tasmota_update.py">tasmota_update.py</a></td>
+            <td>Storage, Backup &amp; IoT</td>
+            <td>TUI / CLI</td>
+            <td>macOS, Linux</td>
+            <td>Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates.</td>
+            <td><code>./tasmota_update.py</code></td>
+          </tr>
+          <tr data-topic="storage_iot" data-status="retired"
+              data-safety="mutating" data-kind="cli / timer"
+              data-search="hosted app restic backup hosted_backup.py storage, backup &amp; iot superseded by proxmox backup server (pbs) for primary backups. kept in repo for listing and restoring existing restic app snapshots. cli / timer retired mutating linux hosted-backup list example-app hosted-backup restore example-app --snapshot latest --target /tmp/restore-test hosted-backup run --dry-run">
+            <td><strong>Hosted App Restic Backup</strong><br><a class="path-chip" href="hosted_backup.py">hosted_backup.py</a></td>
+            <td>Storage, Backup &amp; IoT</td>
+            <td>CLI / Timer</td>
+            <td>Linux</td>
+            <td>Superseded by Proxmox Backup Server (PBS) for primary backups. Kept in repo for listing and restoring existing restic app snapshots.</td>
+            <td><code>hosted-backup list example-app</code></td>
+          </tr>
+          <tr data-topic="repo_demos" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="html tool directory builder scripts/build_tool_directory.py catalog &amp; demos regenerate tools.html from tools_catalog.toml after adding or updating repository tools, or verify they are in sync with --check. cli active mutating macos linux ./scripts/build_tool_directory.py ./scripts/build_tool_directory.py --check">
+            <td><strong>HTML Tool Directory Builder</strong><br><a class="path-chip" href="scripts/build_tool_directory.py">scripts/build_tool_directory.py</a></td>
+            <td>Catalog &amp; Demos</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Regenerate tools.html from tools_catalog.toml after adding or updating repository tools, or verify they are in sync with --check.</td>
+            <td><code>./scripts/build_tool_directory.py</code></td>
+          </tr>
+          <tr data-topic="repo_demos" data-status="demo"
+              data-safety="read-only" data-kind="demo"
+              data-search="callabryn bot team demo scripts/callabryn_bot_runner.py catalog &amp; demos demonstration cli showcasing the callabryn tier-3 bot persona workflow; not an operational homelab tool. demo demo read-only macos linux ./scripts/callabryn_bot_runner.py --tier3-swarm">
+            <td><strong>Callabryn Bot Team Demo</strong><br><a class="path-chip" href="scripts/callabryn_bot_runner.py">scripts/callabryn_bot_runner.py</a></td>
+            <td>Catalog &amp; Demos</td>
+            <td>Demo</td>
+            <td>macOS, Linux</td>
+            <td>Demonstration CLI showcasing the Callabryn Tier-3 bot persona workflow; not an operational homelab tool.</td>
+            <td><code>./scripts/callabryn_bot_runner.py --tier3-swarm</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="empty-state" class="empty-state">
+      No tools match the current filter. Clear the search or switch back to <strong>All Topics</strong>.
+    </div>
+
+    <section class="misc-box">
+      <h2>Other Directories &amp; Legacy Files</h2>
+      <table>
+        <thead><tr><th>Path</th><th>Role</th></tr></thead>
+        <tbody><tr><td><code>core/</code></td><td>Shared Python library modules (AP collectors, PVE/Kuma clients, reservation list, SNMP, env loader).</td></tr><tr><td><code>docs/</code></td><td>Sphinx RST tool documentation (docs/_build/) plus internal planning/design Markdown specs (priv-*.md).</td></tr><tr><td><code>tests/</code></td><td>Centralized pytest test suite (newer tests live here; older test_*.py files also sit at repo root).</td></tr><tr><td><code>assets/</code></td><td>Recorded demo videos (.mp4), contact sheets, and avatar mockups (~56 MB).</td></tr><tr><td><code>dhcp_reservations.txt / dhcp_reservations_pihole.txt</code></td><td>Legacy text reservation exports superseded by macaddr_reservation_service.py.</td></tr><tr><td><code>network_inventory.csv / speech.mp3 / REPO_REVIEW.md</code></td><td>Historical scanner snapshot, audio test artifact, and September 2026 repo review note.</td></tr></tbody>
+      </table>
+    </section>
+
+    <footer class="page-footer">
+      <span>Generated from <a class="path-chip" href="tools_catalog.toml">tools_catalog.toml</a>.</span>
+      <span>Rebuild / check:</span>
+      <code>./scripts/build_tool_directory.py &amp;&amp; ./scripts/build_tool_directory.py --check</code>
+      <button class="copy-btn" type="button" data-cmd="./scripts/build_tool_directory.py &amp;&amp; ./scripts/build_tool_directory.py --check" title="Copy rebuild command">Copy</button>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const searchEl = document.getElementById("search");
+      const cardsView = document.getElementById("cards-view");
+      const tableView = document.getElementById("table-view");
+      const emptyEl = document.getElementById("empty-state");
+      let activeTopic = "all";
+      let activeAttr = "all";
+      let viewMode = "cards";
+
+      function matches(el, q) {
+        if (activeTopic !== "all" && el.dataset.topic !== activeTopic) return false;
+        if (activeAttr !== "all") {
+          const [key, val] = activeAttr.split(":");
+          const actual = el.dataset[key] || "";
+          if (key === "kind") {
+            if (!actual.includes(val)) return false;
+          } else if (actual !== val) {
+            return false;
+          }
+        }
+        if (q && !(el.dataset.search || "").includes(q)) return false;
+        return true;
+      }
+
+      function applyFilters() {
+        const q = searchEl.value.trim().toLowerCase();
+        let visible = 0;
+
+        document.querySelectorAll(".card").forEach((card) => {
+          const show = matches(card, q);
+          card.classList.toggle("hidden", !show);
+          if (show) visible++;
+        });
+
+        document.querySelectorAll(".topic-section").forEach((sec) => {
+          const anyShown = sec.querySelector(".card:not(.hidden)") !== null;
+          sec.classList.toggle("hidden", !anyShown);
+        });
+
+        document.querySelectorAll("#table-view tbody tr").forEach((row) => {
+          row.classList.toggle("hidden", !matches(row, q));
+        });
+
+        emptyEl.style.display = visible === 0 ? "block" : "none";
+      }
+
+      document.querySelectorAll("[data-filter-topic]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-filter-topic]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeTopic = btn.dataset.filterTopic;
+          applyFilters();
+        });
+      });
+
+      document.querySelectorAll("[data-filter-attr]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-filter-attr]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeAttr = btn.dataset.filterAttr;
+          applyFilters();
+        });
+      });
+
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          viewMode = btn.dataset.view;
+          cardsView.style.display = viewMode === "cards" ? "block" : "none";
+          tableView.style.display = viewMode === "table" ? "block" : "none";
+        });
+      });
+
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const text = btn.dataset.cmd || "";
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = "Copied";
+            setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+          } catch (_err) {
+            btn.textContent = "Failed";
+            setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+          }
+        });
+      });
+
+      searchEl.addEventListener("input", applyFilters);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && document.activeElement !== searchEl) {
+          e.preventDefault();
+          searchEl.focus();
+        } else if (e.key === "Escape" && document.activeElement === searchEl) {
+          searchEl.value = "";
+          applyFilters();
+          searchEl.blur();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,551 @@
+# Canonical catalog for the Infrastructure Tool Directory.
+# Run `./scripts/build_tool_directory.py` to regenerate `tools.html`, or
+# `./scripts/build_tool_directory.py --check` to verify it is in sync.
+
+[meta]
+title = "Infrastructure Tool Directory"
+subtitle = "Operational utilities, monitoring daemons, and homelab helpers grouped by topic."
+repo_name = "infrastructure"
+
+[[topic]]
+id = "wifi"
+name = "Wi-Fi & Link Diagnostics"
+order = 1
+summary = "Find which AP or extender a device uses, audit channel overlap, and measure signal strength, SMB stability, and packet loss."
+
+[[topic]]
+id = "lan"
+name = "LAN, Switching & DHCP/DNS"
+order = 2
+summary = "Discover devices on the subnet, audit Zyxel switch ports, and manage Pi-hole DHCP/DNS reservations."
+
+[[topic]]
+id = "proxmox"
+name = "Proxmox VE & Host Access"
+order = 3
+summary = "Manage Proxmox guests and hypervisor reboots, audit LXC networking, and connect with ephemeral OpenBao SSH certificates."
+
+[[topic]]
+id = "monitoring"
+name = "Monitoring & Alerting"
+order = 4
+summary = "Inspect Uptime Kuma status headlessly and run push monitors for ASUS APs and Tvheadend."
+
+[[topic]]
+id = "storage_iot"
+name = "Storage, Backup & IoT"
+order = 5
+summary = "Administer Garage S3 object storage, batch-configure Tasmota plugs, and restore legacy restic backups."
+
+[[topic]]
+id = "repo_demos"
+name = "Catalog & Demos"
+order = 6
+summary = "Repository tooling and demonstration scripts."
+
+# ------------------------------------------------------------------------------
+# Topic 1: Wi-Fi & Link Diagnostics
+# ------------------------------------------------------------------------------
+
+[[tool]]
+id = "wifi_locate"
+topic = "wifi"
+name = "Wi-Fi Device Locator"
+path = "scripts/wifi_locate.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Check which access point or extender a specific device (or this computer) is connected to right now, plus its RSSI, band, channel, and link rate."
+commands = [
+  "./scripts/wifi_locate.py",
+  "./scripts/wifi_locate.py my-laptop",
+  "./scripts/wifi_locate.py --all",
+  "./scripts/wifi_locate.py --no-ssh",
+]
+requires = ["VERIZON_PASSWORD / NETGEAR_PASSWORD in .env", "ASUS SSH key (unless --no-ssh)", "wifi_diag.toml"]
+related = ["core/wifi_locate.py", "core/wifi_verizon.py", "core/wifi_mediatek.py", "core/wifi_netgear.py", "tests/test_wifi_locate.py"]
+
+[[tool]]
+id = "wifi_ap_survey"
+topic = "wifi"
+name = "Multi-Vendor AP Client Survey"
+path = "wifi_ap_survey.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Print a full table or JSON dump of every wireless client across ASUS, Verizon CR1000A/E3200, Netgear, UniFi, OpenWrt, TP-Link, and MikroTik APs."
+commands = [
+  "./wifi_ap_survey.py",
+  "./wifi_ap_survey.py --routers verizon:192.0.2.1,verizon:192.0.2.4,asus:192.0.2.2",
+  "./wifi_ap_survey.py --json",
+]
+requires = ["VERIZON_PASSWORD / NETGEAR_PASSWORD in .env", "ASUS SSH key"]
+related = ["wifi-ap-survey", "test_wifi_ap_survey.py"]
+
+[[tool]]
+id = "wifi_diag"
+topic = "wifi"
+name = "Wi-Fi Contention & Channel Diagnostics"
+path = "wifi_diag.py"
+kind = "TUI / CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Diagnose why Wi-Fi stalls or drops packets when signal looks strong: channel overlap, duplicate SSIDs, failed-packet rate, and multi-target spot ping tests."
+commands = [
+  "./wifi_diag.py",
+  "./wifi_diag.py --spot-test",
+  "./wifi_diag.py --report",
+  "./wifi_diag.py --dry-run",
+]
+requires = ["pip install -r requirements.txt (rich, textual)", "wifi_diag.toml", "optional sudo -v on macOS for CCA"]
+doc = "docs/wifi_diag.rst"
+related = ["wifi_diag_app.py", "wifi_diag_form.py", "wifi_diag_help.py", "wifi_diag.example.toml", "core/wifi_collect.py", "tests/test_wifi_diag.py"]
+
+[[tool]]
+id = "check_wifi"
+topic = "wifi"
+name = "Live Wi-Fi RSSI Dashboard"
+path = "check_wifi.sh"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux", "Windows"]
+when = "Watch this computer's Wi-Fi signal strength (dBm) live once per second with min/max/mean/median/stddev stats while walking rooms or testing AP placement."
+commands = [
+  "sudo ./check_wifi.sh",
+  "./check_wifi.sh",
+]
+requires = ["sudo on macOS (wdutil)", "iw/iwconfig/nmcli on Linux", "Git Bash + PowerShell on Windows"]
+doc = "docs/check_wifi.rst"
+
+[[tool]]
+id = "monitor_smb"
+topic = "wifi"
+name = "macOS SMB & Wi-Fi SNR Monitor"
+path = "monitor_smb.sh"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS"]
+when = "Watch mounted SMB share reconnect counts side-by-side with Wi-Fi RSSI/noise/SNR to confirm if Wi-Fi drops are causing SMB disconnects."
+commands = ["./monitor_smb.sh"]
+requires = ["macOS (smbutil, airport)"]
+doc = "docs/monitor_smb.rst"
+
+[[tool]]
+id = "check_latency"
+topic = "wifi"
+name = "High-Precision Latency Tester"
+path = "check_latency.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Run rapid-interval ICMP pings (default 0.2s) over several minutes to catch brief packet-loss spikes that 1-ping/sec checks miss."
+commands = [
+  "python3 check_latency.py",
+  "python3 check_latency.py -d 5 -t 1.1.1.1 -i 0.5",
+]
+requires = ["sudo may be needed on Linux/macOS for intervals < 0.2s"]
+doc = "docs/check_latency.rst"
+
+[[tool]]
+id = "check_latency_win"
+topic = "wifi"
+name = "Windows Latency & Jitter Tester"
+path = "check_latency_win.ps1"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["Windows"]
+when = "Measure ping packet loss, min/avg/max latency, and jitter from Windows PowerShell and write a timestamped report to the Desktop."
+commands = [
+  ".\\check_latency_win.ps1",
+  ".\\check_latency_win.ps1 -TargetHost 1.1.1.1 -DurationMinutes 15",
+]
+requires = ["PowerShell (RemoteSigned execution policy if unsigned)"]
+
+# ------------------------------------------------------------------------------
+# Topic 2: LAN, Switching & DHCP/DNS
+# ------------------------------------------------------------------------------
+
+[[tool]]
+id = "network_scanner"
+topic = "lan"
+name = "Subnet ARP & Nmap Inventory Scanner"
+path = "network_scanner.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Audit every live host on the local /24 subnet (MAC, IP, OS, vendor, open SSH/HTTP), export CSV, or --watch for newly arriving devices."
+commands = [
+  "./network_scanner.py",
+  "./network_scanner.py 192.0.2.0/24 --export",
+  "./network_scanner.py --watch --interval 15",
+]
+requires = ["uv (auto-installs scapy, python-nmap, rich)", "nmap binary", "sudo password"]
+doc = "docs/network_scanner.rst"
+related = ["test_network_scanner.py"]
+
+[[tool]]
+id = "zyxel_snmp_audit"
+topic = "lan"
+name = "Zyxel GS1900 Switch SNMP Audit"
+path = "scripts/zyxel_snmp_audit.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Inspect Zyxel GS1900-16 switch firmware, port link speeds, VLANs, error counters, and which known devices appear on each port."
+commands = [
+  "./scripts/zyxel_snmp_audit.py --host 192.0.2.9",
+  "./scripts/zyxel_snmp_audit.py --host 192.0.2.9 --expect-firmware 'V2.90(AAHJ.4)'",
+]
+requires = ["ZYXEL_SNMP_RO_COMMUNITY in .env.ai", "snmpwalk (net-snmp)"]
+related = ["core/zyxel_snmp.py", "tests/test_zyxel_snmp.py"]
+
+[[tool]]
+id = "pihole_importer"
+topic = "lan"
+name = "Pi-hole v6 Reservation Importer"
+path = "pihole_importer.py"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+platforms = ["Pi-hole", "Linux"]
+when = "Validate and bulk-import MAC,IP,Hostname reservations into Pi-hole v6 /etc/pihole/pihole.toml with backup, diffing, and FTL restart."
+commands = [
+  "sudo python3 pihole_importer.py ./macaddr.txt --audit",
+  "sudo python3 pihole_importer.py ./macaddr.txt",
+  "sudo python3 pihole_importer.py --export",
+]
+requires = ["toml Python package", "root / sudo on Pi-hole host"]
+doc = "docs/pihole_importer.rst"
+related = ["test_pihole_importer.py"]
+
+[[tool]]
+id = "macaddr_reservation_service"
+topic = "lan"
+name = "Pi-hole Reservation HTTP Service"
+path = "macaddr_reservation_service.py"
+kind = "Service"
+status = "active"
+safety = "mutating"
+platforms = ["Pi-hole", "Linux"]
+when = "Run on the Pi-hole host (port 8600) so scripts and automation can query (/reservations, /reservations/all) or allocate new static IPs over HTTP."
+commands = [
+  "sudo python3 macaddr_reservation_service.py --port 8600",
+  "curl -sS 'http://192.0.2.8:8600/reservations/all' -H \"Authorization: Bearer $READ_TOKEN\"",
+]
+requires = ["MACADDR_SERVICE_TOKEN / MACADDR_SERVICE_READ_TOKEN", "systemd on Pi-hole"]
+doc = "docs/macaddr_reservation_service/index.rst"
+related = ["macaddr-reservation-service.service", "core/reservation_list.py", "core/wifi_reservations.py", "test_macaddr_reservation_service.py", "tests/test_reservation_list.py"]
+
+[[tool]]
+id = "check_endpoints_page"
+topic = "lan"
+name = "Endpoints Wiki vs Reservation Diff"
+path = "scripts/check_endpoints_page.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Check whether the Endpoints homelab-wiki Markdown table matches the live Pi-hole reservation service."
+commands = [
+  "./scripts/check_endpoints_page.py --page ~/dev/homelab-wiki/content/1-Infrastructure/Endpoints.md",
+]
+requires = ["MACADDR_SERVICE_READ_TOKEN in .env.ai", "MACADDR_SERVICE_URL or wifi_diag.toml"]
+related = ["core/reservation_list.py"]
+
+# ------------------------------------------------------------------------------
+# Topic 3: Proxmox VE & Host Access
+# ------------------------------------------------------------------------------
+
+[[tool]]
+id = "pve_ops"
+topic = "proxmox"
+name = "Proxmox VE Guest Lifecycle CLI"
+path = "scripts/pve_ops.py"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+platforms = ["macOS", "Linux"]
+when = "Check guest status or start, cleanly shut down, reboot, or stop a Proxmox VM/LXC via the REST API using the least-privilege ai-ops token."
+commands = [
+  "./scripts/pve_ops.py status 105",
+  "./scripts/pve_ops.py reboot 105 --dry-run",
+  "./scripts/pve_ops.py reboot 105",
+]
+requires = ["PVE_AI_OPS_TOKEN in .env.ai"]
+related = ["core/pve_client.py", "tests/test_pve_ops.py"]
+
+[[tool]]
+id = "proxmox_safe_reboot"
+topic = "proxmox"
+name = "Proxmox Hypervisor Safe Reboot"
+path = "scripts/proxmox_safe_reboot.py"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+platforms = ["macOS", "Proxmox"]
+when = "Shut down every running QEMU VM and LXC container in parallel, verify none remain, sync disks, and reboot the Proxmox host (with reboot -f fallback if PID 1 is wedged)."
+commands = [
+  "./scripts/proxmox_safe_reboot.py --dry-run",
+  "./scripts/proxmox_safe_reboot.py --host root@192.0.2.6 --timeout 180",
+  "./scripts/proxmox_safe_reboot.py --local --no-reboot",
+]
+requires = ["root SSH access to Proxmox host (or --local on host)"]
+related = ["tests/test_proxmox_safe_reboot.py"]
+
+[[tool]]
+id = "proxmox_net_check"
+topic = "proxmox"
+name = "Proxmox LXC Network Checker"
+path = "proxmox_net_check.sh"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["Proxmox"]
+when = "Run directly on a Proxmox VE host to list each LXC container's net0 bridge, VLAN, IP, and firewall config across a CTID range."
+commands = [
+  "./proxmox_net_check.sh",
+  "./proxmox_net_check.sh -s 100 -e 250",
+]
+requires = ["Run on Proxmox VE host (/etc/pve/lxc/)"]
+doc = "docs/proxmox_net_check.rst"
+
+[[tool]]
+id = "ai_ops_ro_ssh"
+topic = "proxmox"
+name = "Read-Only SSH via OpenBao CA"
+path = "scripts/ai_ops_ro_ssh.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Run read-only diagnostic commands on managed Linux hosts as ai-ops-ro using a short-lived (15 min) OpenBao SSH CA certificate."
+commands = [
+  "./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 --dry-run",
+  "./scripts/ai_ops_ro_ssh.py --host 192.0.2.23 -- journalctl -n 20 --no-pager",
+]
+requires = ["BAO_SSH_ROLE_ID and BAO_SSH_SECRET_ID in .env.ai", "OpenBao reachable"]
+related = ["tests/test_ai_ops_ro_ssh.py"]
+
+[[tool]]
+id = "install_ai_ops_ro"
+topic = "proxmox"
+name = "Read-Only Account & CA Installer"
+path = "scripts/install_ai_ops_ro.sh"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+platforms = ["macOS", "Linux"]
+when = "Provision or audit the locked-password ai-ops-ro account, OpenBao SSH User CA trust, and sudo docker logs rule across target Linux hosts."
+commands = [
+  "./scripts/install_ai_ops_ro.sh --dry-run",
+  "./scripts/install_ai_ops_ro.sh --host 192.0.2.23 --admin-user adminuser --sudo",
+]
+requires = ["Admin SSH access to target Linux hosts", "OpenBao SSH CA pubkey"]
+related = ["tests/test_ai_ops_ro_ssh.py"]
+
+# ------------------------------------------------------------------------------
+# Topic 4: Monitoring & Alerting
+# ------------------------------------------------------------------------------
+
+[[tool]]
+id = "kuma_status"
+topic = "monitoring"
+name = "Uptime Kuma Headless Status"
+path = "scripts/kuma_status.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Check Uptime Kuma monitor states, latencies, and active incidents from the terminal or scripts without opening the web UI."
+commands = [
+  "./scripts/kuma_status.py --url http://192.0.2.23:3001 check",
+  "./scripts/kuma_status.py --url http://192.0.2.23:3001 monitors",
+  "./scripts/kuma_status.py --url http://192.0.2.23:3001 incidents",
+]
+requires = ["KUMA_USERNAME / KUMA_PASSWORD or API key"]
+related = ["core/kuma_client.py", "tests/test_kuma_client.py"]
+
+[[tool]]
+id = "asus_ap_kuma_monitor"
+topic = "monitoring"
+name = "ASUS AP Kuma Health Monitor"
+path = "asus_ap_kuma_monitor.sh"
+kind = "Monitor"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Check ASUS RT-AX1800S APs over SSH for 1 Gbps link drops, switch-port CRC errors, and radio/SSID state, and push heartbeats to Uptime Kuma."
+commands = [
+  "./asus_ap_kuma_monitor.sh --dry-run",
+  "./asus_ap_kuma_monitor.sh",
+]
+requires = ["ASUS_AP_LIST / ASUS_AP_SSH_USER / KUMA_URL in .env", "SSH key"]
+doc = "asus_ap_kuma_monitor.md"
+related = ["test_asus_ap_kuma_monitor.py"]
+
+[[tool]]
+id = "tvh_kuma_monitor"
+topic = "monitoring"
+name = "Tvheadend Uptime Kuma Monitor"
+path = "tvh_kuma_monitor.sh"
+kind = "Service"
+status = "active"
+safety = "read-only"
+platforms = ["Linux"]
+when = "Run as a systemd daemon on the Tvheadend host to stream journalctl errors to Uptime Kuma and route recording failures to email."
+commands = [
+  "./tvh_kuma_monitor.sh --help",
+  "journalctl -u tvh-monitor -f",
+]
+requires = ["KUMA_URL in /usr/local/bin/.env", "tvh-monitor.service"]
+doc = "docs/tvh_kuma_monitor.rst"
+related = ["tvh-monitor.service", "tvh_recording_mail.py"]
+
+[[tool]]
+id = "tvh_recording_mail"
+topic = "monitoring"
+name = "Tvheadend Recording Failure Mailer"
+path = "tvh_recording_mail.py"
+kind = "Helper CLI"
+status = "active"
+safety = "mutating"
+platforms = ["Linux"]
+when = "Called by tvh_kuma_monitor.sh (or run with --check) to email 'Recording unable to start' alerts via SMTP instead of paging Kuma down."
+commands = [
+  "python3 tvh_recording_mail.py --check",
+  "python3 tvh_recording_mail.py --line 'dvr: Recording unable to start: \"Show\": No assigned adapters' --dry-run",
+]
+requires = ["SMTP_USERNAME and SMTP_PASSWORD in /usr/local/bin/.env"]
+related = ["test_tvh_recording_mail.py"]
+
+# ------------------------------------------------------------------------------
+# Topic 5: Storage, Backup & IoT
+# ------------------------------------------------------------------------------
+
+[[tool]]
+id = "garage_tui"
+topic = "storage_iot"
+name = "Garage S3 Admin Dashboard"
+path = "garage_tui.py"
+kind = "TUI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Inspect Garage S3 cluster layout, buckets, keys, workers, blocks, and nodes in a Textual TUI (read-only unless --allow-writes is passed)."
+commands = [
+  "./garage_tui.py",
+  "./garage_tui.py --allow-writes --dry-run",
+  "./garage_tui.py --print-scope read",
+]
+requires = ["textual", "Garage admin API v2 URL and token"]
+related = ["garage_tui_app.py", "garage_tui_launch.sh", "garage_client.py", "fake_garage_server.py", "test_garage_client.py", "test_garage_tui_app.py"]
+
+[[tool]]
+id = "tasmota_update"
+topic = "storage_iot"
+name = "Tasmota Fleet Manager & OTA"
+path = "tasmota_update.py"
+kind = "TUI / CLI"
+status = "active"
+safety = "mutating"
+platforms = ["macOS", "Linux"]
+when = "Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates."
+commands = [
+  "./tasmota_update.py",
+  "./tasmota_update.py --all --emulation 0 --dry-run",
+  "./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command 'TelePeriod 60'",
+]
+requires = ["HTTP access to Tasmota devices on local subnet"]
+related = ["test_tasmota_update.py"]
+
+[[tool]]
+id = "hosted_backup"
+topic = "storage_iot"
+name = "Hosted App Restic Backup"
+path = "hosted_backup.py"
+kind = "CLI / Timer"
+status = "retired"
+safety = "mutating"
+platforms = ["Linux"]
+when = "Superseded by Proxmox Backup Server (PBS) for primary backups. Kept in repo for listing and restoring existing restic app snapshots."
+commands = [
+  "hosted-backup list example-app",
+  "hosted-backup restore example-app --snapshot latest --target /tmp/restore-test",
+  "hosted-backup run --dry-run",
+]
+requires = ["restic binary", "/etc/hosted-backup/backup.env"]
+doc = "docs/hosted_backup.rst"
+related = ["hosted-backup.service", "hosted-backup.timer", "hosted-backup-maintenance.service", "hosted-backup-maintenance.timer", "test_hosted_backup.py"]
+
+# ------------------------------------------------------------------------------
+# Topic 6: Catalog & Demos
+# ------------------------------------------------------------------------------
+
+[[tool]]
+id = "build_tool_directory"
+topic = "repo_demos"
+name = "HTML Tool Directory Builder"
+path = "scripts/build_tool_directory.py"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+platforms = ["macOS", "Linux"]
+when = "Regenerate tools.html from tools_catalog.toml after adding or updating repository tools, or verify they are in sync with --check."
+commands = [
+  "./scripts/build_tool_directory.py",
+  "./scripts/build_tool_directory.py --check",
+]
+requires = ["Python 3.11+ standard library"]
+related = ["tools_catalog.toml", "tests/test_tool_directory.py"]
+
+[[tool]]
+id = "callabryn_bot_runner"
+topic = "repo_demos"
+name = "Callabryn Bot Team Demo"
+path = "scripts/callabryn_bot_runner.py"
+kind = "Demo"
+status = "demo"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Demonstration CLI showcasing the Callabryn Tier-3 bot persona workflow; not an operational homelab tool."
+commands = [
+  "./scripts/callabryn_bot_runner.py --tier3-swarm",
+]
+requires = ["Python 3"]
+
+# ------------------------------------------------------------------------------
+# Other top-level directories & legacy files (explained in the HTML footer)
+# ------------------------------------------------------------------------------
+
+[[misc]]
+path = "core/"
+role = "Shared Python library modules (AP collectors, PVE/Kuma clients, reservation list, SNMP, env loader)."
+
+[[misc]]
+path = "docs/"
+role = "Sphinx RST tool documentation (docs/_build/) plus internal planning/design Markdown specs (priv-*.md)."
+
+[[misc]]
+path = "tests/"
+role = "Centralized pytest test suite (newer tests live here; older test_*.py files also sit at repo root)."
+
+[[misc]]
+path = "assets/"
+role = "Recorded demo videos (.mp4), contact sheets, and avatar mockups (~56 MB)."
+
+[[misc]]
+path = "dhcp_reservations.txt / dhcp_reservations_pihole.txt"
+role = "Legacy text reservation exports superseded by macaddr_reservation_service.py."
+
+[[misc]]
+path = "network_inventory.csv / speech.mp3 / REPO_REVIEW.md"
+role = "Historical scanner snapshot, audio test artifact, and September 2026 repo review note."

@@ -251,6 +251,60 @@ def test_verizon_collector_flag2_max_sessions():
         assert "maximum open sessions (10) reached" in res[0]["note"]
 
 
+def test_verizon_collector_extender_http_500_fallback():
+    """Verify VerizonCollector falls back to SON topology when cgi_known_devices.js returns HTTP 500."""
+    import urllib.error
+
+    with patch("urllib.request.build_opener") as mock_opener, \
+         patch("core.wifi_verizon.read_stations") as mock_read:
+        mock_inst = MagicMock()
+        login_status_cm = MagicMock()
+        login_status_cm.__enter__.return_value.read.return_value = b'{"loginToken": "tok123"}'
+        login_cm = MagicMock()
+        login_cm.__enter__.return_value.status = 200
+        pri_cm = MagicMock()
+        pri_cm.__enter__.return_value.read.return_value = b'addCfg("wl_ssid5G", 0, "ExampleNet");'
+        iot_cm = MagicMock()
+        iot_cm.__enter__.return_value.read.return_value = b""
+        err_500 = urllib.error.HTTPError(
+            "https://192.0.2.4/cgi/cgi_known_devices.js", 500, "Internal Server Error", {}, None
+        )
+        logout_tok_cm = MagicMock()
+        logout_tok_cm.__enter__.return_value.read.return_value = b'{"token": "s1"}'
+        logout_cm = MagicMock()
+
+        mock_inst.open.side_effect = [
+            login_status_cm,
+            login_cm,
+            pri_cm,
+            iot_cm,
+            err_500,
+            logout_tok_cm,
+            logout_cm,
+        ]
+        mock_opener.return_value = mock_inst
+        mock_read.return_value = [{
+            "mac": "02:00:00:00:02:10",
+            "ip": "192.0.2.50",
+            "ap_ip": "192.0.2.4",
+            "ap_model": "E3200",
+            "ssid": "ExampleNet",
+            "band": "5",
+            "rssi_dbm": -22,
+            "tx_mbps": 1200,
+            "rx_mbps": 1200,
+        }]
+
+        collector = was.VerizonCollector("192.0.2.4", password="secret")
+        clients = collector.collect()
+        assert len(clients) == 1
+        assert clients[0]["mac"] == "02:00:00:00:02:10"
+        assert clients[0]["ap_type"] == "E3200"
+        assert clients[0]["ap_ip"] == "192.0.2.4"
+        assert clients[0]["rssi"] == "-22 dBm"
+        assert clients[0]["rate"] == "1200 Mbps"
+
+
 def test_unifi_collector_parsing():
     """Verify UniFiCollector parsing of stat/sta response."""
     sta_json = {

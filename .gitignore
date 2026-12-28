@@ -45,9 +45,13 @@ log.txt
 # macOS specific
 .DS_Store
 
-# Local configuration
+# Local configuration & credentials (ADR 0024)
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
 config.ini
 
 # Private, local-only Claude instructions
@@ -107,8 +111,6 @@ garage_*_2[0-9][0-9][0-9]*.csv
 # Private files (never commit internal/sensitive docs or configs)
 private-*
 priv-*
-
-.env.ai
 
 # Local settings for wifi_diag.py (network names and addresses)
 wifi_diag.toml

@@ -2,6 +2,8 @@
 
 A collection of scripts and tools designed for network administration, performance monitoring, and infrastructure configuration. These utilities cover macOS, Linux, and Windows environments.
 
+Browse all 26 tools grouped by topic in [`tools.html`](tools.html) (generated from [`tools_catalog.toml`](tools_catalog.toml) via [`scripts/build_tool_directory.py`](scripts/build_tool_directory.py)).
+
 ## Repository Contents
 
 | Category                      | Script                                                     | OS                  | Language   | Description                                                      |

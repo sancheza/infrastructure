@@ -611,13 +611,21 @@ class VerizonCollector(BaseAPCollector):
             except Exception:
                 pass
 
-            # Step 4: Fetch known devices script
+            # Step 4: Fetch known devices script (or fall back to SON topology for extenders like E3200)
+            dev_js = ""
+            use_topology_fallback = False
             dev_req = urllib.request.Request(f"https://{self.ip}/cgi/cgi_known_devices.js")
-            with opener.open(dev_req, timeout=5) as resp:
-                dev_js = resp.read().decode("utf-8", errors="ignore")
+            try:
+                with opener.open(dev_req, timeout=5) as resp:
+                    dev_js = resp.read().decode("utf-8", errors="ignore")
+            except urllib.error.HTTPError as e:
+                if e.code == 500:
+                    use_topology_fallback = True
+                else:
+                    raise
 
             # Extract active station metrics from get_wlan_stat_info
-            match = re.search(r'addROD\s*\(\s*["\']get_wlan_stat_info["\']\s*,\s*(\[.*?\])\s*\);', dev_js, re.DOTALL)
+            match = re.search(r'addROD\s*\(\s*["\']get_wlan_stat_info["\']\s*,\s*(\[.*?\])\s*\);', dev_js, re.DOTALL) if dev_js else None
             if match:
                 raw_list = match.group(1).replace("'", '"')
                 raw_list = re.sub(r',\s*\]', ']', raw_list)
@@ -679,6 +687,24 @@ class VerizonCollector(BaseAPCollector):
                 opener.open(logout_req, timeout=3)
             except Exception:
                 pass
+
+            if use_topology_fallback:
+                from core import wifi_verizon
+                for sta in wifi_verizon.read_stations(self.ip):
+                    band = sta.get("band")
+                    band_str = f"{band} GHz" if band in ("2.4", "5", "6") else (band or "Unknown")
+                    rssi = sta.get("rssi_dbm")
+                    rate = sta.get("tx_mbps") or sta.get("rx_mbps")
+                    clients.append({
+                        "mac": sta["mac"],
+                        "ip": sta.get("ip") or "Unknown",
+                        "ssid": sta.get("ssid") or ssid_primary,
+                        "band": band_str,
+                        "rssi": f"{rssi} dBm" if rssi is not None else "N/A",
+                        "rate": f"{rate} Mbps" if rate is not None else "N/A",
+                        "ap_type": sta.get("ap_model") or self.ap_type,
+                        "ap_ip": sta.get("ap_ip") or self.ip,
+                    })
 
         except Exception as e:
             log_warn(f"Verizon query failed on {self.ip}: {type(e).__name__} ({e})")
