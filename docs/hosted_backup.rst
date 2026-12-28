@@ -13,8 +13,9 @@ host, rotating credentials, and troubleshooting. The design behind it is in
 
 .. note::
 
-   Status: not installed on any host. Proxmox Backup Server backs up every guest
-   nightly. The tool stays in the repository to restore existing restic snapshots.
+   Status: removed from the Proxmox guests, which Proxmox Backup Server backs up
+   nightly. Still the backup tool for hosts that PBS cannot back up, such as the
+   Garage Pi. Also used to restore existing restic snapshots.
 
 1. Overview
 -----------
