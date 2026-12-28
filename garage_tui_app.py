@@ -917,11 +917,13 @@ class GarageApp(App):
 
     @property
     def active_tab(self) -> str:
-        return self.query_one(TabbedContent).active
+        base = self.screen_stack[0] if self.screen_stack else self
+        return base.query_one(TabbedContent).active
 
     def panel(self, tab_id: Optional[str] = None) -> DataPanel:
         """Returns the panel of a tab (the active tab by default)."""
-        return self.query_one(f"#panel-{tab_id or self.active_tab}", DataPanel)
+        base = self.screen_stack[0] if self.screen_stack else self
+        return base.query_one(f"#panel-{tab_id or self.active_tab}", DataPanel)
 
     def set_status(self, message: str, level: str = "") -> None:
         """Shows a message in the status line for ten seconds."""
@@ -932,14 +934,26 @@ class GarageApp(App):
 
     def update_status(self) -> None:
         """Redraws the status line: a recent message, else data freshness."""
+        if not self.is_mounted or not self.screen_stack:
+            return
+        base = self.screen_stack[0]
+        statuses = base.query("#status")
+        if not statuses:
+            return
         if self._message and time.monotonic() < self._message[1]:
             text = self._message[0]
         else:
-            text = self.panel().freshness()
+            tabs = base.query(TabbedContent)
+            if not tabs:
+                return
+            panels = base.query(f"#panel-{tabs.first(TabbedContent).active}")
+            if not panels:
+                return
+            text = panels.first(DataPanel).freshness()
             if self._hint:
                 text = text.copy()
                 text.append(f"  |  {self._hint}")
-        self.query_one("#status", Static).update(text)
+        statuses.first(Static).update(text)
 
     def refresh_tab(self, tab_id: str) -> None:
         """Loads a tab's data in a background thread."""

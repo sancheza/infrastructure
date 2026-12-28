@@ -587,3 +587,18 @@ def test_dry_run_requires_allow_writes(capsys):
     """--dry-run alone is a usage error."""
     assert garage_tui.main(["--dry-run"]) == 2
     assert "--allow-writes" in capsys.readouterr().err
+
+
+def test_update_status_safe_during_modal_and_teardown(server, tmp_path):
+    """update_status does not crash when a modal is open or #status is removed."""
+    async def scenario(app, pilot):
+        await goto(app, pilot, "buckets")
+        await pilot.press("d")
+        await pilot.pause()
+        app.update_status()
+        await pilot.press("escape")
+        await pilot.pause()
+        app.screen_stack[0].query_one("#status", Static).remove()
+        app.update_status()
+
+    run_app(server, tmp_path, scenario, allow_writes=True)
