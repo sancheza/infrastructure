@@ -17,6 +17,7 @@ from core import wifi_findings
 from core import wifi_mediatek
 from core import wifi_netgear
 from core import wifi_recommend
+from core import reservation_list
 from core import wifi_reservations
 from core import wifi_spot
 from core import wifi_verizon
@@ -75,7 +76,7 @@ def configured_aps(config: Dict[str, Any],
     with contextlib.redirect_stdout(io.StringIO()):
         wifi_ap_survey.load_dotenv_file()
         found = wifi_ap_survey.auto_discover_aps(
-            str(ROOT / "dhcp_reservations.csv"))
+            str(reservation_list.current_file(reservation_list.service_url())[0]))
     return [{"type": brand if brand in ("asus", "verizon", "netgear") else "manual", "host": ip,
              "name": f"{brand} {ip}", "brand": brand} for ip, brand in found]
 
@@ -188,6 +189,15 @@ def spot_targets(config: Dict[str, Any], client: Dict[str, Any],
     return targets
 
 
+def reservations_file(config: Dict[str, Any]) -> pathlib.Path:
+    """The live list's saved copy, or the configured file when there is none."""
+    fallback = ROOT / config.get("reservations", "dhcp_reservations.csv")
+    url = config.get("reservation_service")
+    if not url:
+        return fallback
+    return reservation_list.current_file(url, fallback)[0]
+
+
 def address_check(config: Dict[str, Any], aps: List[Dict[str, Any]],
                   client: Dict[str, Any],
                   arp: Dict[str, str]) -> List[Dict[str, str]]:
@@ -196,7 +206,7 @@ def address_check(config: Dict[str, Any], aps: List[Dict[str, Any]],
     The service is used when `reservation_service` is set in the settings file
     and the read-only token is available.
     """
-    path = ROOT / config.get("reservations", "dhcp_reservations.csv")
+    path = reservations_file(config)
     reservations, _ = wifi_ap_survey.load_network_inventory(str(path))
     important = {a["host"] for a in aps if a["host"]}
     live = dict(arp)
@@ -253,7 +263,7 @@ def check_devices(config: Dict[str, Any], aps: List[Dict[str, Any]],
              for i in range(2, 255)], 1, 0.5)
     addresses = {mac: ip for ip, mac in wifi_client.arp_table().items()}
     reservations, _ = wifi_ap_survey.load_network_inventory(
-        str(ROOT / config.get("reservations", "dhcp_reservations.csv")))
+        str(reservations_file(config)))
     wifi_devices.check(aps, addresses, reservations, client.get("mac") or "")
 
 
@@ -289,7 +299,7 @@ def build_report(config: Dict[str, Any], aps: List[Dict[str, Any]],
     findings += wifi_findings.radio_findings(aps)
     findings += wifi_findings.restart_findings(aps)
     names, _ = wifi_ap_survey.load_network_inventory(
-        str(ROOT / config.get("reservations", "dhcp_reservations.csv")))
+        str(reservations_file(config)))
     findings += wifi_findings.hop_findings(aps, names)
     findings += wifi_findings.client_findings(client, aps, lossy, bool(spot))
     if addresses is None:

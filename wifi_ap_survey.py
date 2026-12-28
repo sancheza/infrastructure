@@ -1306,9 +1306,8 @@ Examples:
     parser.add_argument("--json", action="store_true", help="Output results in JSON format.")
     parser.add_argument("--no-color", action="store_true", help="Disable ANSI colorized terminal output.")
     parser.add_argument(
-        "--inventory", type=str,
-        default=os.path.join(os.path.dirname(os.path.realpath(__file__)), "dhcp_reservations.csv"),
-        help="Path to CSV inventory (MAC,IP,Name) for friendly hostname mapping."
+        "--inventory", type=str, default=None,
+        help="MAC,IP,Name file for hostname mapping (default: the live reservation list)."
     )
 
     # Vendor Authentication Flags
@@ -1332,6 +1331,12 @@ Examples:
     args = parser.parse_args()
 
     load_dotenv_file()
+
+    if args.inventory is None:
+        from core import reservation_list
+        path, note = reservation_list.current_file(reservation_list.service_url())
+        args.inventory = str(path)
+        log_info(f"Device names from: {note}")
 
     # Determine AP target list
     targets: List[Tuple[str, str]] = []  # List of (ip, brand)

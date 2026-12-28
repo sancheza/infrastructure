@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import macaddr_reservation_service as svc
 import pihole_importer
+from core import reservation_list
 
 SAMPLE_MACADDR_TXT = """# Servers .01 to .50
 AC:91:9B:00:00:07,192.168.0.1,fios
@@ -723,3 +724,30 @@ def test_process_dns_alias_enforces_caddy_ip_and_idempotency(tmp_path, monkeypat
     }
 
 
+def test_list_all_reservations_needs_the_read_token(tmp_path, monkeypatch):
+    """GET /reservations/all returns every row and rejects the write token."""
+    config = _config(tmp_path, monkeypatch, token="write-token", read_token="read-token")
+    server = svc.TrustedNetworkServer(
+        ("127.0.0.1", 0), svc.make_handler(config, pihole_importer),
+        ipaddress.ip_network("127.0.0.0/8"))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/reservations/all", headers={"Authorization": "Bearer write-token"})
+        resp = conn.getresponse()
+        resp.read()
+        assert resp.status == 401
+
+        conn.request("GET", "/reservations/all", headers={"Authorization": "Bearer read-token"})
+        resp = conn.getresponse()
+        rows = json.loads(resp.read())["reservations"]
+        assert resp.status == 200
+        assert len(rows) == 6
+        assert rows[0] == {"mac": "AC:91:9B:00:00:07", "ip": "192.168.0.1",
+                           "hostname": "fios", "section": "Servers"}
+
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        assert reservation_list.fetch(url, "read-token") == rows
+    finally:
+        server.shutdown()
+        server.server_close()

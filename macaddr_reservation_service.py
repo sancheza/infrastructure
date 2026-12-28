@@ -18,6 +18,7 @@ The service separates read and write operations across distinct tokens:
   and write reservations.
 - GET /reservations?mac=...&hostname=... requires the read-only token
   (MACADDR_SERVICE_READ_TOKEN) to inspect reservation status without mutating state.
+- GET /reservations/all requires the read-only token and returns every reservation.
 - GET /healthz is an unauthenticated liveness check.
 
 Usage::
@@ -63,7 +64,7 @@ import urllib.parse
 from datetime import datetime
 from http import HTTPStatus
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 DEFAULT_RESERVATIONS_FILE = "/root/scripts/macaddr.txt"
 DEFAULT_IMPORTER_PATH = "/root/scripts/pihole_importer.py"
@@ -719,6 +720,24 @@ def query_reservation(mac_raw, hostname_raw, config, importer_module):
     )
 
 
+def list_reservations(config):
+    """Every reservation, in file order, for ``GET /reservations/all``. Changes nothing.
+
+    Args:
+        config: The running ServiceConfig.
+
+    Returns:
+        dict: {"reservations": [{"mac", "ip", "hostname", "section"}, ...]}.
+    """
+    with locked_reservations_file(config.reservations_file):
+        lines, _ = read_reservations(config.reservations_file)
+    return {"reservations": [
+        {"mac": _normalize_mac(entry.mac), "ip": entry.ip,
+         "hostname": entry.hostname, "section": section.label}
+        for section in parse_sections(lines) for entry in section.entries
+    ]}
+
+
 def _ensure_aliases_file(path):
     """Create an empty aliases file if it does not exist yet."""
     if not os.path.exists(path):
@@ -922,6 +941,23 @@ def make_handler(config, importer_module):
                     self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal error"})
                     return
 
+                self._send_json(HTTPStatus.OK, result)
+                return
+
+            if parsed.path == "/reservations/all":
+                if not self._authorized_read():
+                    self._send_json(
+                        HTTPStatus.UNAUTHORIZED,
+                        {"error": "unauthorized"},
+                        {"WWW-Authenticate": 'Bearer realm="macaddr-reservation-service"'},
+                    )
+                    return
+                try:
+                    result = list_reservations(config)
+                except Exception:
+                    traceback.print_exc(file=sys.stderr)
+                    self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "internal error"})
+                    return
                 self._send_json(HTTPStatus.OK, result)
                 return
 

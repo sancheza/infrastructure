@@ -37,9 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--host", required=True, help="Switch address")
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE,
                         help="Env file holding the community string")
-    parser.add_argument("--reservations", type=Path,
-                        default=REPO_ROOT / "dhcp_reservations.csv",
-                        help="MAC,IP,Name list used to name devices on ports")
+    parser.add_argument("--reservations", type=Path, default=None,
+                        help="MAC,IP,Name file used to name devices on ports "
+                             "(default: the live reservation list)")
     parser.add_argument("--expect-firmware", default=None,
                         help="Text the firmware description must contain")
     return parser
@@ -62,6 +62,7 @@ def main(argv: Optional[list] = None) -> int:
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     from core import env_file
+    from core import reservation_list
     from core import zyxel_snmp
 
     community = (os.environ.get(ENV_NAME)
@@ -104,7 +105,8 @@ def main(argv: Optional[list] = None) -> int:
     for vlan in sorted(snap.vlans.values(), key=lambda v: v.vlan_id):
         print(f"{vlan.vlan_id:<6}{vlan.name:<20}"
               f"{zyxel_snmp.port_ranges(vlan.untagged):<18}{zyxel_snmp.port_ranges(vlan.tagged)}")
-    names = load_names(args.reservations)
+    names = load_names(args.reservations or reservation_list.current_file(
+        reservation_list.service_url())[0])
     print("\nDevices seen on each port (MAC table; names from the "
           "reservation list)")
     for number, port in sorted(snap.ports.items()):
