@@ -65,6 +65,9 @@ Read queries (``GET /reservations?mac=…&hostname=…``):
    ``200 OK`` with IP on exact match, ``409 Conflict`` on MAC or hostname collision,
    or ``404 Not Found`` if the pair does not exist. It never writes files or runs the importer.
 
+``GET /reservations/all`` requires the read token and returns every reservation as ``mac``,
+``ip``, ``hostname`` and ``section``. It takes the same lock and writes nothing.
+
 Each step of ``process_reservation()`` (``POST /reservations``):
 
 1. **Authorize** -- requires ``Authorization: Bearer <write_token>`` (matching

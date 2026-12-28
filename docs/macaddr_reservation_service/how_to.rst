@@ -139,6 +139,19 @@ Expected output on existing pair:
 If not found, returns ``404 {"error": "reservation not found"}``.
 If MAC or hostname collides with a different host, returns ``409 {"error": "... already reserved", "existing_ip": "..."}``.
 
+**List every reservation** (read token):
+
+.. code-block:: bash
+
+    curl -sS "http://192.168.0.8:8600/reservations/all" \
+      -H "Authorization: Bearer $READ_TOKEN"
+
+Expected output:
+
+.. code-block:: json
+
+    {"reservations": [{"mac": "AA:BB:CC:DD:EE:FF", "ip": "192.168.0.3", "hostname": "newhost", "section": "Servers"}]}
+
 **Preview an allocation without changing anything** (write token with ``dry_run``):
 
 .. code-block:: bash

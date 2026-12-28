@@ -34,7 +34,7 @@ wider ``--allowed-cidr`` in the systemd unit's ``ExecStart`` line.
 **Cause:** the header is missing, is not in ``Bearer <token>`` format, or
 the token used does not match the permission required for that endpoint:
 - ``POST /reservations`` requires the write token (matching ``MACADDR_SERVICE_TOKEN`` or ``--token-file``). A read token returns 401.
-- ``GET /reservations`` requires the read token (matching ``MACADDR_SERVICE_READ_TOKEN`` or ``--read-token-file``). A write token returns 401.
+- ``GET /reservations`` and ``GET /reservations/all`` require the read token (matching ``MACADDR_SERVICE_READ_TOKEN`` or ``--read-token-file``). A write token returns 401.
 
 **Fix:** confirm the header format and that the right token is passed for the route:
 

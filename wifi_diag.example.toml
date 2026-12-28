@@ -12,7 +12,8 @@ allow_dfs = false
 # Live MAC reservation service. Needs MACADDR_SERVICE_READ_TOKEN in the
 # environment or in .env.ai beside the script.
 # reservation_service = "http://192.0.2.8:8600"
-# DHCP reservations file with MAC,IP,Name rows, used when there is no service.
+# DHCP reservations file with MAC,IP,Name rows, used when there is no service and
+# no saved copy of its list.
 reservations = "dhcp_reservations.csv"
 
 # An ASUS access point with MediaTek radios, read over SSH.

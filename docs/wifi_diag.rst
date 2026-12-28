@@ -213,8 +213,9 @@ Open the Channel plan tab and highlight a row to see why.
    * - ``Keep``
      - No other channel is clearly better
    * - ``Can't tell``
-     - No list of nearby networks Press ``n`` first to
-have the ASUS access points scan for nearby networks; their devices may stall
+     - No list of nearby networks
+
+Press ``n`` first to have the ASUS access points scan for nearby networks; their devices may stall
 for a few seconds. The E3200 and Fios router list nearby networks on their
 settings page; lists older than 7 days are ignored. The tool never changes a
 channel.
@@ -341,7 +342,9 @@ Limits
   Netgear radio set to Auto is not read; enter it with ``c``.
 * Extenders are not discovered over MoCA or IPv6.
 * Addresses are checked against the reservation service when
-  ``reservation_service`` is set, otherwise against the reservations file.
+  ``reservation_service`` is set. Device names come from the service's full
+  list. A copy is saved in ``~/.cache/macaddr-reservations/`` and used when the
+  service cannot be reached; without a copy, the reservations file is used.
   Only addresses this computer has recently seen are checked, and live DHCP
   leases are not read.
 * DFS status has no column.
