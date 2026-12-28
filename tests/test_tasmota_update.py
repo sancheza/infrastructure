@@ -13,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import io
 import argparse
 import json
 import logging
@@ -147,7 +148,7 @@ def test_interrogate_device_locked_auth(mock_urlopen):
         code=401,
         msg="Unauthorized",
         hdrs={},
-        fp=None,
+        fp=io.BytesIO(b'{"WARNING":"Need user=<username>&password=<password>"}'),
     )
     mock_urlopen.side_effect = mock_error
 
@@ -155,6 +156,21 @@ def test_interrogate_device_locked_auth(mock_urlopen):
     assert dev is not None
     assert dev.auth_required is True
     assert "Locked" in dev.device_name
+
+
+@patch("urllib.request.urlopen")
+def test_interrogate_device_other_401_is_skipped(mock_urlopen):
+    """A non-Tasmota 401 (e.g. a router login page) is skipped and gets no retry."""
+    mock_urlopen.side_effect = tu.urllib.error.HTTPError(
+        url="http://192.168.0.1/cm?cmnd=Status+0",
+        code=401,
+        msg="Unauthorized",
+        hdrs={},
+        fp=io.BytesIO(b"<html><title>401 Unauthorized</title></html>"),
+    )
+
+    assert tu.interrogate_device("192.168.0.1", username="admin", password="x") is None
+    assert mock_urlopen.call_count == 1
 
 
 @patch("urllib.request.urlopen")
@@ -206,3 +222,45 @@ def test_cli_parsing():
         assert args.subnet == "192.168.1.0/24"
         assert args.dry_run is True
         assert args.emulation == 0
+
+
+def test_configured_subnets_from_file_and_cli(tmp_path, monkeypatch):
+    """The config file lists the subnets; --subnet overrides it."""
+    config = tmp_path / "tasmota_update.toml"
+    config.write_text('subnets = ["192.168.0.0/24", "192.168.30.0/24"]\n')
+    monkeypatch.setattr(tu, "CONFIG_FILE", config)
+
+    assert tu.configured_subnets() == ["192.168.0.0/24", "192.168.30.0/24"]
+    assert tu.configured_subnets("192.168.60.0/24") == ["192.168.60.0/24"]
+
+
+def test_configured_subnets_falls_back_to_local(tmp_path, monkeypatch):
+    """Without a config file, the local /24 is scanned."""
+    monkeypatch.setattr(tu, "CONFIG_FILE", tmp_path / "missing.toml")
+    monkeypatch.setattr(tu, "detect_local_subnet", lambda: "192.168.0.0/24")
+
+    assert tu.configured_subnets() == ["192.168.0.0/24"]
+
+
+def test_firmware_label():
+    """Only an older version gets the asterisk; a failed check marks nothing."""
+    assert tu.firmware_label("14.2.0(tasmota)", "16.1.0") == "14.2.0 *"
+    assert tu.firmware_label("16.1.0(tasmota)", "16.1.0") == "16.1.0"
+    assert tu.firmware_label("16.1.0.2(tasmota)", "16.1.0") == "16.1.0.2"
+    assert tu.firmware_label("14.2.0(tasmota)", "") == "14.2.0"
+    assert tu.firmware_label("", "16.1.0") == "N/A"
+
+
+@patch.object(tu, "make_http_request")
+def test_latest_firmware(mock_request):
+    """The release tag is read once; a failed lookup gives an empty string."""
+    tu.latest_firmware.cache_clear()
+    mock_request.return_value = (200, '{"tag_name": "v16.1.0"}')
+    assert tu.latest_firmware() == "16.1.0"
+    assert tu.latest_firmware() == "16.1.0"
+    assert mock_request.call_count == 1
+
+    tu.latest_firmware.cache_clear()
+    mock_request.return_value = (403, "rate limited")
+    assert tu.latest_firmware() == ""
+    tu.latest_firmware.cache_clear()

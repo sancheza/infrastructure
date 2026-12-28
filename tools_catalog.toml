@@ -458,13 +458,13 @@ kind = "TUI / CLI"
 status = "active"
 safety = "mutating"
 platforms = ["macOS", "Linux"]
-when = "Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates."
+when = "Scan the subnets in tasmota_update.toml for Tasmota smart plugs, inspect firmware (* marks a newer release), SSID, power and MQTT state, and batch-configure settings or trigger OTA firmware updates."
 commands = [
   "./tasmota_update.py",
   "./tasmota_update.py --all --emulation 0 --dry-run",
   "./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command 'TelePeriod 60'",
 ]
-requires = ["HTTP access to Tasmota devices on local subnet"]
+requires = ["HTTP access to the subnets the Tasmota devices are on", "Internet access to check for newer firmware"]
 related = ["tests/test_tasmota_update.py"]
 
 [[tool]]

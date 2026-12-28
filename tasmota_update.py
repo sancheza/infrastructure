@@ -4,14 +4,14 @@
 
 Tasmota Fleet Scanner, Interrogator, and Batch Configuration Manager.
 
-Discovers Tasmota smart devices across a local /24 subnet, interrogates their
+Discovers Tasmota smart devices on the configured subnets, interrogates their
 operational parameters and firmware status, and presents an interactive modern
 TUI menu to batch configure settings (e.g. Belkin/Hue emulation, power-on states,
 telemetry reporting rates, dynamic sleep latency, Home Assistant integration,
 LED behavior, MQTT broker settings, OTA firmware updates, and arbitrary commands).
 
 Usage Examples:
-    # 1. Interactive TUI mode (auto-scans local subnet and launches menu):
+    # 1. Interactive TUI mode (scans the subnets in tasmota_update.toml):
     tasmota_update.py
 
     # 2. Scan a specific CIDR subnet:
@@ -41,12 +41,16 @@ import argparse
 import base64
 import concurrent.futures
 from dataclasses import dataclass, field
+import functools
 import ipaddress
 import json
 import logging
 import os
+from pathlib import Path
+import resource
 import socket
 import sys
+import tomllib
 from typing import Any, Dict, List, Optional, Tuple
 import urllib.error
 import urllib.parse
@@ -73,9 +77,11 @@ except ImportError:
 __version__ = "1.0.0"
 
 # --- Network Defaults ---
-DEFAULT_TIMEOUT: float = 1.5
-DEFAULT_WORKERS: int = 64
+DEFAULT_TIMEOUT: float = 8.0  # devices have taken 6s to answer
+DEFAULT_WORKERS: int = 512  # two /24 subnets at once
 DEFAULT_HTTP_PORT: int = 80
+LATEST_RELEASE_URL: str = "https://api.github.com/repos/arendst/Tasmota/releases/latest"
+CONFIG_FILE: Path = Path(__file__).resolve().with_name("tasmota_update.toml")
 
 
 # --- Terminal Logging Setup (ADR 0020) ---
@@ -215,6 +221,25 @@ def detect_local_subnet() -> str:
     return fallback
 
 
+def configured_subnets(cli_value: str = "") -> List[str]:
+    """Chooses the subnets to scan.
+
+    Args:
+        cli_value: Value of --subnet, a comma-separated list of CIDR subnets.
+
+    Returns:
+        The --subnet values if given, else the config file's list, else the local /24.
+    """
+    if cli_value:
+        return [item.strip() for item in cli_value.split(",") if item.strip()]
+    if CONFIG_FILE.is_file():
+        with CONFIG_FILE.open("rb") as handle:
+            subnets = tomllib.load(handle).get("subnets", [])
+        if subnets:
+            return subnets
+    return [detect_local_subnet()]
+
+
 def make_http_request(
     url: str,
     timeout: float = DEFAULT_TIMEOUT,
@@ -256,6 +281,50 @@ def make_http_request(
         return 0, str(e)
 
 
+def version_tuple(version: str) -> Tuple[int, ...]:
+    """Turns '14.2.0(tasmota)' or 'v14.2.0' into (14, 2, 0); () if unreadable."""
+    number = version.split("(")[0].strip().lstrip("v")
+    try:
+        return tuple(int(part) for part in number.split("."))
+    except ValueError:
+        return ()
+
+
+@functools.lru_cache(maxsize=1)
+def latest_firmware() -> str:
+    """Looks up the newest Tasmota release on GitHub, once per run.
+
+    Returns:
+        Version such as '16.1.0', or '' if the check failed.
+    """
+    status_code, body = make_http_request(LATEST_RELEASE_URL, timeout=5.0)
+    if status_code != 200:
+        return ""
+    try:
+        tag = str(json.loads(body)["tag_name"])
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return ""
+    return tag.lstrip("v") if version_tuple(tag) else ""
+
+
+def firmware_label(installed: str, latest: str) -> str:
+    """Formats a firmware version, with ' *' if a newer release exists."""
+    if not installed:
+        return "N/A"
+    number = installed.split("(")[0]
+    current = version_tuple(installed)
+    if current and current < version_tuple(latest):
+        return f"{number} *"
+    return number
+
+
+def firmware_note(latest: str) -> str:
+    """Explains the asterisk, or says that no check was possible."""
+    if not latest:
+        return "Could not check for newer firmware"
+    return f"* newer firmware available (latest: {latest})"
+
+
 def interrogate_device(
     ip: str,
     timeout: float = DEFAULT_TIMEOUT,
@@ -284,6 +353,10 @@ def interrogate_device(
 
     auth_required = False
     if status_code == 401:
+        # Routers, cameras and other devices also answer 401. Tasmota's /cm names
+        # the missing parameters, so anything else is skipped and never sent credentials.
+        if "Need user=" not in body:
+            return None
         auth_required = True
         # Try appending user/password directly into query parameters if credentials provided
         if username or password:
@@ -369,18 +442,28 @@ def interrogate_device(
     )
 
 
-def scan_subnet(
-    cidr: str,
+def raise_open_file_limit(workers: int) -> None:
+    """Allows one open connection per worker; macOS terminals often stop at 256."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    wanted = workers + 64
+    if hard != resource.RLIM_INFINITY:
+        wanted = min(wanted, hard)
+    if soft != resource.RLIM_INFINITY and soft < wanted:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (wanted, hard))
+
+
+def scan_subnets(
+    cidrs: List[str],
     timeout: float = DEFAULT_TIMEOUT,
     workers: int = DEFAULT_WORKERS,
     username: str = "",
     password: str = "",
     progress_callback: Optional[Any] = None,
 ) -> List[TasmotaDevice]:
-    """Scans an entire CIDR network concurrently and returns discovered Tasmota devices.
+    """Scans CIDR networks together, concurrently, and returns discovered Tasmota devices.
 
     Args:
-        cidr: Subnet string in CIDR format (e.g. '192.168.0.0/24').
+        cidrs: Subnets in CIDR format (e.g. ['192.168.0.0/24']).
         timeout: Individual probe timeout in seconds.
         workers: Maximum concurrent thread workers.
         username: Optional HTTP basic auth username.
@@ -390,13 +473,16 @@ def scan_subnet(
     Returns:
         List of confirmed TasmotaDevice objects sorted numerically by IP address.
     """
-    try:
-        net = ipaddress.IPv4Network(cidr, strict=False)
-        hosts = [str(ip) for ip in net.hosts()]
-    except ValueError as e:
-        logging.getLogger("tasmota_update").error("Invalid CIDR network '%s': %s", cidr, e)
-        return []
+    hosts: List[str] = []
+    for cidr in cidrs:
+        try:
+            net = ipaddress.IPv4Network(cidr, strict=False)
+        except ValueError as e:
+            logging.getLogger("tasmota_update").error("Invalid CIDR network '%s': %s", cidr, e)
+            continue
+        hosts.extend(str(ip) for ip in net.hosts())
 
+    raise_open_file_limit(workers)
     discovered: List[TasmotaDevice] = []
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
@@ -423,7 +509,7 @@ def send_tasmota_command(
     ip: str,
     command: str,
     dry_run: bool = False,
-    timeout: float = 3.0,
+    timeout: float = DEFAULT_TIMEOUT,
     username: str = "",
     password: str = "",
 ) -> Tuple[bool, str]:
@@ -467,7 +553,7 @@ def batch_execute_commands(
     targets: List[TasmotaDevice],
     command: str,
     dry_run: bool = False,
-    timeout: float = 3.0,
+    timeout: float = DEFAULT_TIMEOUT,
     username: str = "",
     password: str = "",
     workers: int = 16,
@@ -514,9 +600,10 @@ def render_fleet_table(devices: List[TasmotaDevice], console: Console) -> None:
         devices: Discovered Tasmota devices.
         console: Rich console instance for terminal rendering.
     """
+    latest = latest_firmware()
     table = Table(
         title="Discovered Tasmota Smart Fleet",
-        caption=f"Total Devices: {len(devices)}",
+        caption=f"Total Devices: {len(devices)}\n{firmware_note(latest)}",
         show_header=True,
         header_style="bold cyan",
         border_style="bright_blue",
@@ -531,6 +618,7 @@ def render_fleet_table(devices: List[TasmotaDevice], console: Console) -> None:
     table.add_column("PowerOn", style="magenta")
     table.add_column("TelePeriod", style="blue")
     table.add_column("Sleep", style="green")
+    table.add_column("SSID")
     table.add_column("Wi-Fi RSSI", justify="right")
 
     for dev in devices:
@@ -548,11 +636,12 @@ def render_fleet_table(devices: List[TasmotaDevice], console: Console) -> None:
             dev.device_name,
             dev.hostname or "N/A",
             dev.mac or "N/A",
-            dev.firmware.split("(")[0] if dev.firmware else "N/A",
+            firmware_label(dev.firmware, latest),
             emul_display,
             dev.power_on_state_label,
             f"{dev.tele_period}s",
             f"{dev.sleep}ms",
+            dev.wifi_ssid or "N/A",
             f"[{rssi_style}]{rssi_str}[/{rssi_style}]",
         )
 
@@ -606,7 +695,7 @@ def select_target_devices_tui(devices: List[TasmotaDevice]) -> List[TasmotaDevic
 
     choices = []
     for d in devices:
-        title = f"{d.ip:<15} │ {d.device_name:<22} │ FW: {d.firmware[:10]:<10} │ Emul: {d.emulation} │ PowerOn: {d.power_on_state}"
+        title = f"{d.ip:<15} │ {d.device_name:<22} │ FW: {firmware_label(d.firmware, latest_firmware()):<10} │ Emul: {d.emulation} │ PowerOn: {d.power_on_state}"
         choices.append(questionary.Choice(title=title, value=d, checked=True))
 
     selected = questionary.checkbox(
@@ -926,7 +1015,7 @@ def parse_arguments() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 Examples:
-  # Scan local /24 subnet and launch interactive modern TUI:
+  # Scan the subnets in tasmota_update.toml and launch the interactive TUI:
   tasmota_update.py
 
   # Scan a designated subnet:
@@ -949,7 +1038,10 @@ Examples:
         "--subnet",
         type=str,
         default="",
-        help="Subnet in CIDR format (e.g. '192.168.0.0/24'). Defaults to auto-detected local /24.",
+        help=(
+            "Comma-separated subnets in CIDR format (e.g. '192.168.0.0/24'). "
+            "Defaults to the list in tasmota_update.toml, else the local /24."
+        ),
     )
     parser.add_argument(
         "--ips",
@@ -1065,8 +1157,16 @@ def main() -> int:
                     logger.error(f"Error interrogating {ip}: {e}")
         discovered.sort(key=lambda d: [int(octet) for octet in d.ip.split(".")])
     else:
-        cidr = args.subnet or detect_local_subnet()
-        logger.info(f"Scanning subnet {cidr} for Tasmota devices (timeout: {args.timeout}s)...")
+        cidrs = configured_subnets(args.subnet)
+        label = ", ".join(cidrs)
+        logger.info(f"Scanning {label} for Tasmota devices (timeout: {args.timeout}s)...")
+        scan_options = dict(
+            cidrs=cidrs,
+            timeout=args.timeout,
+            workers=args.concurrency,
+            username=args.username,
+            password=args.password,
+        )
 
         if RICH_AVAILABLE and sys.stdin.isatty() and not args.quiet:
             with Progress(
@@ -1074,23 +1174,11 @@ def main() -> int:
                 TextColumn("[progress.description]{task.description}"),
                 console=console,
             ) as progress:
-                task = progress.add_task(f"Scanning {cidr}...", total=None)
-                discovered = scan_subnet(
-                    cidr=cidr,
-                    timeout=args.timeout,
-                    workers=args.concurrency,
-                    username=args.username,
-                    password=args.password,
-                )
+                task = progress.add_task(f"Scanning {label}...", total=None)
+                discovered = scan_subnets(**scan_options)
                 progress.update(task, completed=True)
         else:
-            discovered = scan_subnet(
-                cidr=cidr,
-                timeout=args.timeout,
-                workers=args.concurrency,
-                username=args.username,
-                password=args.password,
-            )
+            discovered = scan_subnets(**scan_options)
 
         logger.info(f"Scan complete: Found {len(discovered)} Tasmota device(s)")
 
@@ -1154,9 +1242,11 @@ def main() -> int:
     if RICH_AVAILABLE and console:
         render_fleet_table(discovered, console)
     else:
+        latest = latest_firmware()
+        logger.info(firmware_note(latest))
         for dev in discovered:
             logger.info(
-                f"{dev.ip:<15} {dev.device_name:<20} FW: {dev.firmware:<12} Emul: {dev.emulation} PowerOn: {dev.power_on_state}"
+                f"{dev.ip:<15} {dev.device_name:<20} FW: {firmware_label(dev.firmware, latest):<12} Emul: {dev.emulation} PowerOn: {dev.power_on_state}"
             )
 
     return 0

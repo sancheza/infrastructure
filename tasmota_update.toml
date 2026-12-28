@@ -1,0 +1,5 @@
+# Settings for tasmota_update.py. --subnet overrides this list.
+subnets = [
+    "192.168.0.0/24",
+    "192.168.30.0/24",
+]

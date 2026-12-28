@@ -1040,7 +1040,7 @@
                data-status="active"
                data-safety="mutating"
                data-kind="tui / cli"
-               data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnet for tasmota smart plugs, inspect firmware/power/mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27; http access to tasmota devices on local subnet tests/test_tasmota_update.py">
+               data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnets in tasmota_update.toml for tasmota smart plugs, inspect firmware (* marks a newer release), ssid, power and mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27; http access to the subnets the tasmota devices are on internet access to check for newer firmware tests/test_tasmota_update.py">
         <div class="card-head">
           <div>
             <h3>Tasmota Fleet Manager &amp; OTA</h3>
@@ -1056,9 +1056,9 @@
             <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
           </div>
         </div>
-        <p class="when">Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates.</p>
+        <p class="when">Scan the subnets in tasmota_update.toml for Tasmota smart plugs, inspect firmware (* marks a newer release), SSID, power and MQTT state, and batch-configure settings or trigger OTA firmware updates.</p>
         <div class="cmds"><div class="cmd-row"><code>./tasmota_update.py</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./tasmota_update.py --all --emulation 0 --dry-run</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py --all --emulation 0 --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;TelePeriod 60&#x27;</code><button class="copy-btn" type="button" data-cmd="./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;TelePeriod 60&#x27;" title="Copy command">Copy</button></div></div>
-        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">HTTP access to Tasmota devices on local subnet</span></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">HTTP access to the subnets the Tasmota devices are on</span><span class="meta-pill">Internet access to check for newer firmware</span></div>
         <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_tasmota_update.py">tests/test_tasmota_update.py</a></div>
       </article>
 
@@ -1365,12 +1365,12 @@
           </tr>
           <tr data-topic="storage_iot" data-status="active"
               data-safety="mutating" data-kind="tui / cli"
-              data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnet for tasmota smart plugs, inspect firmware/power/mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27;">
+              data-search="tasmota fleet manager &amp; ota tasmota_update.py storage, backup &amp; iot scan the subnets in tasmota_update.toml for tasmota smart plugs, inspect firmware (* marks a newer release), ssid, power and mqtt state, and batch-configure settings or trigger ota firmware updates. tui / cli active mutating macos linux ./tasmota_update.py ./tasmota_update.py --all --emulation 0 --dry-run ./tasmota_update.py --ips 192.0.2.81,192.0.2.84 --command &#x27;teleperiod 60&#x27;">
             <td><strong>Tasmota Fleet Manager &amp; OTA</strong><br><a class="path-chip" href="tasmota_update.py">tasmota_update.py</a></td>
             <td>Storage, Backup &amp; IoT</td>
             <td>TUI / CLI</td>
             <td>macOS, Linux</td>
-            <td>Scan the subnet for Tasmota smart plugs, inspect firmware/power/MQTT state, and batch-configure settings or trigger OTA firmware updates.</td>
+            <td>Scan the subnets in tasmota_update.toml for Tasmota smart plugs, inspect firmware (* marks a newer release), SSID, power and MQTT state, and batch-configure settings or trigger OTA firmware updates.</td>
             <td><code>./tasmota_update.py</code></td>
           </tr>
           <tr data-topic="storage_iot" data-status="retired"
