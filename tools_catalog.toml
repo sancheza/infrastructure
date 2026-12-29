@@ -548,3 +548,21 @@ commands = [
 ]
 requires = ["brother_wifi.toml (copy brother_wifi.example.toml)"]
 related = ["brother_wifi.example.toml", "tests/test_brother_wifi.py"]
+
+[[tool]]
+id = "opnsense_log"
+topic = "monitoring"
+name = "OPNsense Firewall Log"
+path = "scripts/opnsense_log.py"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "See what the OPNsense firewall passed or blocked, by default for the IoT VLAN, filtered by address, port or action."
+commands = [
+  "./scripts/opnsense_log.py",
+  "./scripts/opnsense_log.py --summary",
+  "./scripts/opnsense_log.py --all --follow",
+]
+requires = ["OpenBao sign-in (bao login), or OPNSENSE_API_KEY and OPNSENSE_API_SECRET"]
+related = ["tests/test_opnsense_log.py"]

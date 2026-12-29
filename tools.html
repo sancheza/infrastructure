@@ -359,8 +359,8 @@
         <p class="subtitle">Operational utilities, monitoring daemons, and homelab helpers grouped by topic.</p>
       </div>
       <div class="stats">
-        <div class="stat-box"><strong>25</strong> total tools</div>
-        <div class="stat-box"><strong>24</strong> active</div>
+        <div class="stat-box"><strong>27</strong> total tools</div>
+        <div class="stat-box"><strong>26</strong> active</div>
         <div class="stat-box"><strong>6</strong> topics</div>
       </div>
     </header>
@@ -376,7 +376,7 @@
         </div>
       </div>
       <div class="pill-row">
-        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">25</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">7</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">3</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">1</span></button>
+        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">27</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">7</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">1</span></button>
       </div>
       <div class="pill-row">
         <button class="pill active" type="button" data-filter-attr="all">All Modes</button>
@@ -884,7 +884,7 @@
     <section class="topic-section" data-topic-section="monitoring" id="topic-monitoring">
       <div class="topic-header">
         <div>
-          <h2>Monitoring &amp; Alerting <span class="topic-count">(4)</span></h2>
+          <h2>Monitoring &amp; Alerting <span class="topic-count">(5)</span></h2>
           <p class="topic-summary">Inspect Uptime Kuma status headlessly and run push monitors for ASUS APs and Tvheadend.</p>
         </div>
       </div>
@@ -997,12 +997,39 @@
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">SMTP_USERNAME and SMTP_PASSWORD in /usr/local/bin/.env</span></div>
         <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_tvh_recording_mail.py">tests/test_tvh_recording_mail.py</a></div>
       </article>
+
+      <article class="card" id="tool-opnsense_log"
+               data-topic="monitoring"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="opnsense firewall log scripts/opnsense_log.py monitoring &amp; alerting see what the opnsense firewall passed or blocked, by default for the iot vlan, filtered by address, port or action. cli active read-only macos linux ./scripts/opnsense_log.py ./scripts/opnsense_log.py --summary ./scripts/opnsense_log.py --all --follow openbao sign-in (bao login), or opnsense_api_key and opnsense_api_secret tests/test_opnsense_log.py">
+        <div class="card-head">
+          <div>
+            <h3>OPNsense Firewall Log</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/opnsense_log.py">scripts/opnsense_log.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">See what the OPNsense firewall passed or blocked, by default for the IoT VLAN, filtered by address, port or action.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/opnsense_log.py</code><button class="copy-btn" type="button" data-cmd="./scripts/opnsense_log.py" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/opnsense_log.py --summary</code><button class="copy-btn" type="button" data-cmd="./scripts/opnsense_log.py --summary" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/opnsense_log.py --all --follow</code><button class="copy-btn" type="button" data-cmd="./scripts/opnsense_log.py --all --follow" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">OpenBao sign-in (bao login), or OPNSENSE_API_KEY and OPNSENSE_API_SECRET</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="tests/test_opnsense_log.py">tests/test_opnsense_log.py</a></div>
+      </article>
       </div>
     </section>
     <section class="topic-section" data-topic-section="storage_iot" id="topic-storage_iot">
       <div class="topic-header">
         <div>
-          <h2>Storage, Backup &amp; IoT <span class="topic-count">(3)</span></h2>
+          <h2>Storage, Backup &amp; IoT <span class="topic-count">(4)</span></h2>
           <p class="topic-summary">Administer Garage S3 object storage, batch-configure Tasmota plugs, and restore legacy restic backups.</p>
         </div>
       </div>
@@ -1087,6 +1114,33 @@
         <div class="cmds"><div class="cmd-row"><code>hosted-backup list example-app</code><button class="copy-btn" type="button" data-cmd="hosted-backup list example-app" title="Copy command">Copy</button></div><div class="cmd-row"><code>hosted-backup restore example-app --snapshot latest --target /tmp/restore-test</code><button class="copy-btn" type="button" data-cmd="hosted-backup restore example-app --snapshot latest --target /tmp/restore-test" title="Copy command">Copy</button></div><div class="cmd-row"><code>hosted-backup run --dry-run</code><button class="copy-btn" type="button" data-cmd="hosted-backup run --dry-run" title="Copy command">Copy</button></div></div>
         <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">restic binary</span><span class="meta-pill">/etc/hosted-backup/backup.env</span></div>
         <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="hosted-backup.service">hosted-backup.service</a><a class="meta-link" href="hosted-backup.timer">hosted-backup.timer</a><a class="meta-link" href="hosted-backup-maintenance.service">hosted-backup-maintenance.service</a><a class="meta-link" href="hosted-backup-maintenance.timer">hosted-backup-maintenance.timer</a><a class="meta-link" href="tests/test_hosted_backup.py">tests/test_hosted_backup.py</a></div>
+      </article>
+
+      <article class="card" id="tool-brother_wifi"
+               data-topic="storage_iot"
+               data-status="active"
+               data-safety="mutating"
+               data-kind="cli"
+               data-search="brother printer wi-fi scripts/brother_wifi.py storage, backup &amp; iot show or change the wi-fi network of a brother hl-2270dw printer. power-cycle the printer after a change. cli active mutating macos linux ./scripts/brother_wifi.py --status ./scripts/brother_wifi.py --ssid name --dry-run ./scripts/brother_wifi.py --ssid name brother_wifi.toml (copy brother_wifi.example.toml) brother_wifi.example.toml tests/test_brother_wifi.py">
+        <div class="card-head">
+          <div>
+            <h3>Brother Printer Wi-Fi</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/brother_wifi.py">scripts/brother_wifi.py</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-mutating">Changes State</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Show or change the Wi-Fi network of a Brother HL-2270DW printer. Power-cycle the printer after a change.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/brother_wifi.py --status</code><button class="copy-btn" type="button" data-cmd="./scripts/brother_wifi.py --status" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/brother_wifi.py --ssid NAME --dry-run</code><button class="copy-btn" type="button" data-cmd="./scripts/brother_wifi.py --ssid NAME --dry-run" title="Copy command">Copy</button></div><div class="cmd-row"><code>./scripts/brother_wifi.py --ssid NAME</code><button class="copy-btn" type="button" data-cmd="./scripts/brother_wifi.py --ssid NAME" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">brother_wifi.toml (copy brother_wifi.example.toml)</span></div>
+        <div class="meta-line"><span class="meta-label">Related:</span> <a class="meta-link" href="brother_wifi.example.toml">brother_wifi.example.toml</a><a class="meta-link" href="tests/test_brother_wifi.py">tests/test_brother_wifi.py</a></div>
       </article>
       </div>
     </section>
@@ -1353,6 +1407,16 @@
             <td>Called by tvh_kuma_monitor.sh (or run with --check) to email &#x27;Recording unable to start&#x27; alerts via SMTP instead of paging Kuma down.</td>
             <td><code>python3 tvh_recording_mail.py --check</code></td>
           </tr>
+          <tr data-topic="monitoring" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="opnsense firewall log scripts/opnsense_log.py monitoring &amp; alerting see what the opnsense firewall passed or blocked, by default for the iot vlan, filtered by address, port or action. cli active read-only macos linux ./scripts/opnsense_log.py ./scripts/opnsense_log.py --summary ./scripts/opnsense_log.py --all --follow">
+            <td><strong>OPNsense Firewall Log</strong><br><a class="path-chip" href="scripts/opnsense_log.py">scripts/opnsense_log.py</a></td>
+            <td>Monitoring &amp; Alerting</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>See what the OPNsense firewall passed or blocked, by default for the IoT VLAN, filtered by address, port or action.</td>
+            <td><code>./scripts/opnsense_log.py</code></td>
+          </tr>
           <tr data-topic="storage_iot" data-status="active"
               data-safety="read-only" data-kind="tui"
               data-search="garage s3 admin dashboard garage_tui.py storage, backup &amp; iot inspect garage s3 cluster layout, buckets, keys, workers, blocks, and nodes in a textual tui (read-only unless --allow-writes is passed). tui active read-only macos linux ./garage_tui.py ./garage_tui.py --allow-writes --dry-run ./garage_tui.py --print-scope read">
@@ -1382,6 +1446,16 @@
             <td>Linux</td>
             <td>Superseded by Proxmox Backup Server (PBS) for primary backups. Kept in repo for listing and restoring existing restic app snapshots.</td>
             <td><code>hosted-backup list example-app</code></td>
+          </tr>
+          <tr data-topic="storage_iot" data-status="active"
+              data-safety="mutating" data-kind="cli"
+              data-search="brother printer wi-fi scripts/brother_wifi.py storage, backup &amp; iot show or change the wi-fi network of a brother hl-2270dw printer. power-cycle the printer after a change. cli active mutating macos linux ./scripts/brother_wifi.py --status ./scripts/brother_wifi.py --ssid name --dry-run ./scripts/brother_wifi.py --ssid name">
+            <td><strong>Brother Printer Wi-Fi</strong><br><a class="path-chip" href="scripts/brother_wifi.py">scripts/brother_wifi.py</a></td>
+            <td>Storage, Backup &amp; IoT</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Show or change the Wi-Fi network of a Brother HL-2270DW printer. Power-cycle the printer after a change.</td>
+            <td><code>./scripts/brother_wifi.py --status</code></td>
           </tr>
           <tr data-topic="repo_demos" data-status="active"
               data-safety="mutating" data-kind="cli"
