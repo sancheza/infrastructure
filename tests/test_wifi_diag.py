@@ -342,6 +342,21 @@ def test_verizon_channels():
         ("2.4", 1, 20, False), ("5", 48, 80, True), ("5", 140, 80, False)]
 
 
+@pytest.mark.parametrize("flags, up", [
+    ({}, True),
+    ({"Wireless_enable24G": 1, "wl_enable24G": 1}, True),
+    ({"Wireless_enable24G": 0}, False),
+    ({"Wireless_enable24G": 1, "wl_enable24G": 0, "iot_enable": 0}, False),
+    ({"Wireless_enable24G": 1, "wl_enable24G": 0, "iot_enable": 1}, True),
+    ({"Wireless_enable24G": 0, "iot_enable": 1}, False),
+])
+def test_verizon_switched_off_radio(flags, up):
+    page = VERIZON_PAGE + "".join(
+        f'addCfg("{name}", "xx==", "{value}")\n' for name, value in flags.items())
+    radios = wifi_verizon.parse_channels(page)
+    assert [r["up"] for r in radios] == [up, True, True]
+
+
 def test_netgear_channels():
     page = (
         '<input type="hidden" name="initChannel" value="1">\n'
