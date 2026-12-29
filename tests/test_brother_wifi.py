@@ -30,6 +30,7 @@ def fixture_no_real_settings(monkeypatch, tmp_path):
     """Keeps the tests away from the real settings file and password."""
     monkeypatch.setattr(brother_wifi, "CONFIG_FILE", tmp_path / "brother_wifi.toml")
     monkeypatch.delenv(brother_wifi.PASSWORD_NAME, raising=False)
+    monkeypatch.delenv(brother_wifi.HOST_NAME, raising=False)
 
 
 @pytest.fixture(name="printer")
@@ -118,3 +119,20 @@ def test_no_address_is_an_error(capsys):
 def test_bad_settings_file_is_an_error(text):
     brother_wifi.CONFIG_FILE.write_text(text)
     assert brother_wifi.main(["--status"]) == 1
+
+
+@pytest.mark.parametrize("variable, option, expected", [
+    ("", None, "file"), ("env", None, "env"), ("env", "option", "option")])
+def test_address_layers(monkeypatch, capsys, variable, option, expected):
+    brother_wifi.CONFIG_FILE.write_text('host = "file"\n')
+    monkeypatch.setenv(brother_wifi.HOST_NAME, variable)
+    monkeypatch.setattr(brother_wifi, "request", lambda host, password, path: (200, PAGE))
+    assert brother_wifi.main(["--status"] + (["--host", option] if option else [])) == 0
+    assert f"Wireless settings on {expected}:" in capsys.readouterr().out
+
+
+def test_password_in_the_settings_file_is_refused(capsys):
+    brother_wifi.CONFIG_FILE.write_text('host = "file"\nadmin_password = "made-up"\n')
+    assert brother_wifi.main(["--status"]) == 1
+    error = capsys.readouterr().err
+    assert "Remove admin_password" in error and "made-up" not in error

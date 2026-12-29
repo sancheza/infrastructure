@@ -116,5 +116,5 @@ priv-*
 wifi_diag.toml
 wifi_diag_*.json
 
-# Local settings for scripts/brother_wifi.py (printer address and web password)
+# Local settings for scripts/brother_wifi.py (printer address)
 brother_wifi.toml

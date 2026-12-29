@@ -4,10 +4,11 @@
 Reads or changes the Wi-Fi network of a Brother HL-2270DW printer through the form on its own web page
 (/bio/wlan.html). A change sends the same fields a browser would send, for WPA/WPA2-PSK with AES.
 
-The printer's address comes from --host or `host` in brother_wifi.toml (copy brother_wifi.example.toml).
+The printer's address comes from --host, then the BROTHER_WIFI_HOST environment variable, then `host` in
+brother_wifi.toml (copy brother_wifi.example.toml).
 The Wi-Fi password is asked for at a prompt. The printer's web password comes from the
-BROTHER_ADMIN_PASSWORD environment variable, then `admin_password` in brother_wifi.toml, then Brother's
-factory default.
+BROTHER_ADMIN_PASSWORD environment variable, or is Brother's factory default. It is never read from the
+settings file.
 
 Usage:
     brother_wifi.py --status
@@ -29,10 +30,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 CONFIG_FILE = Path(__file__).resolve().parent.parent / "brother_wifi.toml"
 PAGE_PATH = "/bio/wlan.html"
 POST_PATH = "/bio/post/wlan.html?tab=1"
+HOST_NAME = "BROTHER_WIFI_HOST"
 PASSWORD_NAME = "BROTHER_ADMIN_PASSWORD"
 FACTORY_ADMIN_PASSWORD = "access"
 TIMEOUT_SECONDS = 15
@@ -156,10 +158,10 @@ def load_settings(path: Path) -> Dict[str, str]:
         path: The TOML file. A missing file gives no settings.
 
     Returns:
-        The settings that are present: `host` and `admin_password`.
+        The settings that are present: `host`.
 
     Raises:
-        PrinterError: The file is not valid TOML, or a setting is not text.
+        PrinterError: The file is not valid TOML, `host` is not text, or the file holds a password.
     """
     if not path.is_file():
         return {}
@@ -167,9 +169,12 @@ def load_settings(path: Path) -> Dict[str, str]:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise PrinterError(f"{path} is not valid TOML (line details hidden).") from error
-    settings = {name: data[name] for name in ("host", "admin_password") if name in data}
+    if "admin_password" in data:
+        raise PrinterError(f"Remove admin_password from {path}. Passwords are not read from it; "
+                           f"set {PASSWORD_NAME}.")
+    settings = {name: data[name] for name in ("host",) if name in data}
     if not all(isinstance(value, str) for value in settings.values()):
-        raise PrinterError(f"host and admin_password in {path} must be text in quotes.")
+        raise PrinterError(f"host in {path} must be text in quotes.")
     return settings
 
 
@@ -198,7 +203,7 @@ def request(host: str, password: str, path: str,
             return reply.status, reply.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:
         if error.code == 401:
-            raise PrinterError(f"The printer refused the web password. Set {PASSWORD_NAME} or admin_password.") from error
+            raise PrinterError(f"The printer refused the web password. Set {PASSWORD_NAME}.") from error
         raise PrinterError(f"The printer answered HTTP {error.code} for {path}") from error
     except (OSError, http.client.HTTPException) as error:
         raise PrinterError(f"Request to {host} failed: {error}") from error
@@ -227,7 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Examples: --status | --ssid NAME --dry-run | --ssid NAME",
     )
     parser.add_argument("-v", "--version", action="version", version=f"%(prog)s {VERSION}")
-    parser.add_argument("--host", help="Printer address (default: host in the settings file)")
+    parser.add_argument("--host", help=f"Printer address (default: ${HOST_NAME}, then host in the settings file)")
     parser.add_argument("--config", type=Path, help=f"Settings file (default {CONFIG_FILE.name} in the repo)")
     parser.add_argument("-n", "--dry-run", action="store_true",
                         help="Show what would be sent and send nothing")
@@ -290,11 +295,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         settings = load_settings(args.config or CONFIG_FILE)
-        args.host = args.host or settings.get("host")
+        args.host = args.host or os.environ.get(HOST_NAME) or settings.get("host")
         if not args.host:
-            raise PrinterError("No printer address. Use --host, or set host in brother_wifi.toml.")
-        password = (os.environ.get(PASSWORD_NAME) or settings.get("admin_password")
-                    or FACTORY_ADMIN_PASSWORD)
+            raise PrinterError(f"No printer address. Use --host, set {HOST_NAME}, or set host in "
+                               "brother_wifi.toml (copy brother_wifi.example.toml).")
+        password = os.environ.get(PASSWORD_NAME) or FACTORY_ADMIN_PASSWORD
         current = parse_form(request(args.host, password, PAGE_PATH)[1])
         if args.status:
             show(f"Wireless settings on {args.host}:",
