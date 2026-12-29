@@ -1,0 +1,8 @@
+# Settings for scripts/brother_wifi.py. Copy to brother_wifi.toml, which git ignores.
+
+# Address of the printer. --host overrides it.
+host = ""
+
+# The printer's web password, if it is not Brother's factory default.
+# BROTHER_ADMIN_PASSWORD overrides it.
+# admin_password = ""

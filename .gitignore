@@ -115,3 +115,6 @@ priv-*
 # Local settings for wifi_diag.py (network names and addresses)
 wifi_diag.toml
 wifi_diag_*.json
+
+# Local settings for scripts/brother_wifi.py (printer address and web password)
+brother_wifi.toml

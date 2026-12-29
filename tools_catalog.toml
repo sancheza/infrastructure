@@ -530,3 +530,21 @@ role = "Recorded demo videos (.mp4) and contact sheets for the tools."
 [[misc]]
 path = "REPO_REVIEW.md"
 role = "September 2026 repo review note."
+
+[[tool]]
+id = "brother_wifi"
+topic = "storage_iot"
+name = "Brother Printer Wi-Fi"
+path = "scripts/brother_wifi.py"
+kind = "CLI"
+status = "active"
+safety = "mutating"
+platforms = ["macOS", "Linux"]
+when = "Show or change the Wi-Fi network of a Brother HL-2270DW printer. Power-cycle the printer after a change."
+commands = [
+  "./scripts/brother_wifi.py --status",
+  "./scripts/brother_wifi.py --ssid NAME --dry-run",
+  "./scripts/brother_wifi.py --ssid NAME",
+]
+requires = ["brother_wifi.toml (copy brother_wifi.example.toml)"]
+related = ["brother_wifi.example.toml", "tests/test_brother_wifi.py"]
