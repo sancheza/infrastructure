@@ -14,11 +14,12 @@ Usage:
 import argparse
 import html
 from pathlib import Path
+import subprocess
 import sys
 import tomllib
 from typing import Any, Dict, List, Optional, Set
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CATALOG = REPO_ROOT / "tools_catalog.toml"
 DEFAULT_OUTPUT = REPO_ROOT / "tools.html"
@@ -36,10 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("-v", "--version", action="version",
                         version=f"%(prog)s {VERSION}")
-    parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG,
-                        help="Path to tools_catalog.toml")
-    parser.add_argument("-o", "--output", type=Path, default=DEFAULT_OUTPUT,
-                        help="Path to output HTML file")
+    parser.add_argument("--root", type=Path, default=REPO_ROOT,
+                        help="Repo to index (default: this one)")
+    parser.add_argument("--catalog", type=Path,
+                        help="Path to tools_catalog.toml (default: in --root)")
+    parser.add_argument("-o", "--output", type=Path,
+                        help="Path to output HTML file (default: in --root)")
     parser.add_argument("--check", action="store_true",
                         help="Verify catalog links, coverage, and HTML freshness")
     parser.add_argument("-n", "--dry-run", action="store_true",
@@ -56,7 +59,11 @@ def find_uncatalogued_scripts(
     repo_root: Path,
     catalog: Dict[str, Any],
 ) -> List[str]:
-    """Returns runnable script paths in root or `scripts/` missing from catalog."""
+    """Returns runnable script paths missing from the catalog.
+
+    The folders searched are `meta.folders`, by default the root and
+    `scripts/`.
+    """
     covered: Set[str] = set()
     for tool in catalog.get("tool", []):
         covered.add(tool["path"])
@@ -64,7 +71,8 @@ def find_uncatalogued_scripts(
             covered.add(rel)
 
     candidates: List[Path] = []
-    for folder in (repo_root, repo_root / "scripts"):
+    for name in catalog.get("meta", {}).get("folders", [".", "scripts"]):
+        folder = repo_root / name
         if not folder.is_dir():
             continue
         for entry in sorted(folder.iterdir()):
@@ -82,7 +90,14 @@ def find_uncatalogued_scripts(
         rel = path.relative_to(repo_root).as_posix()
         if rel not in covered:
             missing.append(rel)
-    return missing
+    return [rel for rel in missing if not _ignored(repo_root, rel)]
+
+
+def _ignored(repo_root: Path, rel: str) -> bool:
+    """True when git ignores the file, so it is local scratch."""
+    result = subprocess.run(["git", "-C", str(repo_root), "check-ignore", "-q",
+                             rel], capture_output=True, check=False)
+    return result.returncode == 0
 
 
 def validate_catalog(repo_root: Path, catalog: Dict[str, Any]) -> List[str]:
@@ -208,6 +223,8 @@ def _render_tool_card(tool: Dict[str, Any], topic_name: str) -> str:
 def render_html(catalog: Dict[str, Any]) -> str:
     """Renders the self-contained interactive HTML tool directory."""
     meta = catalog.get("meta", {})
+    command = meta.get("rebuild", "./scripts/build_tool_directory.py")
+    rebuild = _esc(f"{command} && {command} --check")
     title = _esc(meta.get("title", "Infrastructure Tool Directory"))
     subtitle = _esc(meta.get("subtitle", ""))
     topics = sorted(catalog.get("topic", []), key=lambda t: t.get("order", 99))
@@ -246,7 +263,7 @@ def render_html(catalog: Dict[str, Any]) -> str:
     </section>""")
 
         for tool in ttools:
-            first_cmd = tool.get("commands", [""])[0]
+            first_cmd = (tool.get("commands") or [""])[0]
             safety = tool.get("safety", "read-only")
             status = tool.get("status", "active")
             kind = tool.get("kind", "CLI")
@@ -704,8 +721,8 @@ def render_html(catalog: Dict[str, Any]) -> str:
     <footer class="page-footer">
       <span>Generated from <a class="path-chip" href="tools_catalog.toml">tools_catalog.toml</a>.</span>
       <span>Rebuild / check:</span>
-      <code>./scripts/build_tool_directory.py &amp;&amp; ./scripts/build_tool_directory.py --check</code>
-      <button class="copy-btn" type="button" data-cmd="./scripts/build_tool_directory.py &amp;&amp; ./scripts/build_tool_directory.py --check" title="Copy rebuild command">Copy</button>
+      <code>{rebuild}</code>
+      <button class="copy-btn" type="button" data-cmd="{rebuild}" title="Copy rebuild command">Copy</button>
     </footer>
   </div>
 
@@ -819,6 +836,8 @@ def render_html(catalog: Dict[str, Any]) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     """Validates the catalog and builds or checks `tools.html`."""
     args = build_parser().parse_args(argv)
+    args.catalog = args.catalog or args.root / DEFAULT_CATALOG.name
+    args.output = args.output or args.root / DEFAULT_OUTPUT.name
     if not args.catalog.is_file():
         print(f"error: catalog not found: {args.catalog}", file=sys.stderr)
         return 1

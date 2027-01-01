@@ -39,3 +39,19 @@ def test_find_uncatalogued_scripts_flags_missing(tmp_path):
     catalog = {"topic": [{"id": "wifi", "name": "Wi-Fi"}], "tool": []}
     missing = build_tool_directory.find_uncatalogued_scripts(tmp_path, catalog)
     assert missing == ["scripts/new_tool.py"]
+
+
+def test_root_indexes_another_repo_and_its_listed_folders(tmp_path):
+    (tmp_path / "extra").mkdir()
+    (tmp_path / "extra" / "a.py").write_text("", encoding="utf-8")
+    catalog = tmp_path / "tools_catalog.toml"
+    catalog.write_text('[meta]\nfolders = ["extra"]\n', encoding="utf-8")
+    assert build_tool_directory.main(["--root", str(tmp_path)]) == 1
+    catalog.write_text(
+        '[meta]\nfolders = ["extra"]\nrebuild = "made-up --root ."\n'
+        '[[topic]]\nid = "t"\nname = "T"\n'
+        '[[tool]]\nid = "a"\ntopic = "t"\nname = "A"\npath = "extra/a.py"\n',
+        encoding="utf-8")
+    assert build_tool_directory.main(["--root", str(tmp_path)]) == 0
+    assert "made-up --root ." in (tmp_path / "tools.html").read_text(
+        encoding="utf-8")
