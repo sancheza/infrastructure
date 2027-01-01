@@ -359,8 +359,8 @@
         <p class="subtitle">Operational utilities, monitoring daemons, and homelab helpers grouped by topic.</p>
       </div>
       <div class="stats">
-        <div class="stat-box"><strong>27</strong> total tools</div>
-        <div class="stat-box"><strong>26</strong> active</div>
+        <div class="stat-box"><strong>28</strong> total tools</div>
+        <div class="stat-box"><strong>27</strong> active</div>
         <div class="stat-box"><strong>6</strong> topics</div>
       </div>
     </header>
@@ -376,7 +376,7 @@
         </div>
       </div>
       <div class="pill-row">
-        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">27</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">7</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">1</span></button>
+        <button class="pill active" type="button" data-filter-topic="all">All Topics <span class="count">28</span></button><button class="pill" type="button" data-filter-topic="wifi">Wi-Fi &amp; Link Diagnostics <span class="count">8</span></button><button class="pill" type="button" data-filter-topic="lan">LAN, Switching &amp; DHCP/DNS <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="proxmox">Proxmox VE &amp; Host Access <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="monitoring">Monitoring &amp; Alerting <span class="count">5</span></button><button class="pill" type="button" data-filter-topic="storage_iot">Storage, Backup &amp; IoT <span class="count">4</span></button><button class="pill" type="button" data-filter-topic="repo_demos">Catalog &amp; Demos <span class="count">1</span></button>
       </div>
       <div class="pill-row">
         <button class="pill active" type="button" data-filter-attr="all">All Modes</button>
@@ -395,12 +395,39 @@
     <section class="topic-section" data-topic-section="wifi" id="topic-wifi">
       <div class="topic-header">
         <div>
-          <h2>Wi-Fi &amp; Link Diagnostics <span class="topic-count">(7)</span></h2>
+          <h2>Wi-Fi &amp; Link Diagnostics <span class="topic-count">(8)</span></h2>
           <p class="topic-summary">Find which AP or extender a device uses, audit channel overlap, and measure signal strength, SMB stability, and packet loss.</p>
         </div>
       </div>
       <div class="card-grid">
         
+      <article class="card" id="tool-network_throughput_check"
+               data-topic="wifi"
+               data-status="active"
+               data-safety="read-only"
+               data-kind="cli"
+               data-search="lan latency &amp; throughput check scripts/network_throughput_check.sh wi-fi &amp; link diagnostics measure latency and throughput from this device to another device on the network that is running an iperf3 server. cli active read-only macos linux ./scripts/network_throughput_check.sh &lt;server_ip&gt; iperf3 on both devices ">
+        <div class="card-head">
+          <div>
+            <h3>LAN Latency &amp; Throughput Check</h3>
+            <div class="path-row">
+              <a class="path-chip" href="scripts/network_throughput_check.sh">scripts/network_throughput_check.sh</a>
+              
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-kind">CLI</span>
+            <span class="badge badge-readonly">Read-Only</span>
+            
+            <span class="badge badge-platform">macOS</span><span class="badge badge-platform">Linux</span>
+          </div>
+        </div>
+        <p class="when">Measure latency and throughput from this device to another device on the network that is running an iperf3 server.</p>
+        <div class="cmds"><div class="cmd-row"><code>./scripts/network_throughput_check.sh &lt;server_ip&gt;</code><button class="copy-btn" type="button" data-cmd="./scripts/network_throughput_check.sh &lt;server_ip&gt;" title="Copy command">Copy</button></div></div>
+        <div class="meta-line"><span class="meta-label">Needs:</span> <span class="meta-pill">iperf3 on both devices</span></div>
+        
+      </article>
+
       <article class="card" id="tool-wifi_locate"
                data-topic="wifi"
                data-status="active"
@@ -1197,6 +1224,16 @@
         </thead>
         <tbody>
           
+          <tr data-topic="wifi" data-status="active"
+              data-safety="read-only" data-kind="cli"
+              data-search="lan latency &amp; throughput check scripts/network_throughput_check.sh wi-fi &amp; link diagnostics measure latency and throughput from this device to another device on the network that is running an iperf3 server. cli active read-only macos linux ./scripts/network_throughput_check.sh &lt;server_ip&gt;">
+            <td><strong>LAN Latency &amp; Throughput Check</strong><br><a class="path-chip" href="scripts/network_throughput_check.sh">scripts/network_throughput_check.sh</a></td>
+            <td>Wi-Fi &amp; Link Diagnostics</td>
+            <td>CLI</td>
+            <td>macOS, Linux</td>
+            <td>Measure latency and throughput from this device to another device on the network that is running an iperf3 server.</td>
+            <td><code>./scripts/network_throughput_check.sh &lt;server_ip&gt;</code></td>
+          </tr>
           <tr data-topic="wifi" data-status="active"
               data-safety="read-only" data-kind="cli"
               data-search="wi-fi device locator scripts/wifi_locate.py wi-fi &amp; link diagnostics check which access point or extender a specific device (or this computer) is connected to right now, plus its rssi, band, channel, and link rate. cli active read-only macos linux ./scripts/wifi_locate.py ./scripts/wifi_locate.py my-laptop ./scripts/wifi_locate.py --all ./scripts/wifi_locate.py --no-ssh">

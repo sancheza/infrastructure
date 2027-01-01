@@ -48,6 +48,21 @@ summary = "Repository tooling and demonstration scripts."
 # ------------------------------------------------------------------------------
 
 [[tool]]
+id = "network_throughput_check"
+topic = "wifi"
+name = "LAN Latency & Throughput Check"
+path = "scripts/network_throughput_check.sh"
+kind = "CLI"
+status = "active"
+safety = "read-only"
+platforms = ["macOS", "Linux"]
+when = "Measure latency and throughput from this device to another device on the network that is running an iperf3 server."
+commands = [
+  "./scripts/network_throughput_check.sh <server_ip>",
+]
+requires = ["iperf3 on both devices"]
+
+[[tool]]
 id = "wifi_locate"
 topic = "wifi"
 name = "Wi-Fi Device Locator"
