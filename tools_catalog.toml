@@ -398,7 +398,7 @@ kind = "Monitor"
 status = "active"
 safety = "read-only"
 platforms = ["macOS", "Linux"]
-when = "Check ASUS RT-AX1800S APs over SSH for 1 Gbps link drops, switch-port CRC errors, and radio/SSID state, and push heartbeats to Uptime Kuma."
+when = "Check ASUS RT-AX1800S and FreshTomato RT-AC68R/U APs over SSH for 1 Gbps link drops, switch-port CRC errors, and radio/SSID state, and push heartbeats to Uptime Kuma."
 commands = [
   "./asus_ap_kuma_monitor.sh --dry-run",
   "./asus_ap_kuma_monitor.sh",

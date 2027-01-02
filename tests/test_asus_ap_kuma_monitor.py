@@ -20,7 +20,7 @@ SCRIPT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 
 
 SETTINGS = ["--ssid-24", "ExampleNet", "--ssid-5", "ExampleNet5"]
-CONFIG_KEYS = ["KUMA_URL", "ASUS_AP_LIST", "ASUS_AP_SSID_24", "ASUS_AP_SSID_5", "ASUS_AP_SKIP_SSID", "ASUS_AP_SSH_USER"]
+CONFIG_KEYS = ["KUMA_URL", "ASUS_AP_LIST", "ASUS_AP_SSID_24", "ASUS_AP_SSID_5", "ASUS_AP_SKIP_SSID", "ASUS_AP_SSH_USER", "ASUS_AP_SET"]
 
 
 @pytest.fixture
@@ -73,11 +73,11 @@ def test_version_flag():
     """Verify that -v and --version print version information and exit 0."""
     res_short = run_script("-v")
     assert res_short.returncode == 0
-    assert "asus_ap_kuma_monitor.sh version 1.5.0" in res_short.stdout
+    assert "asus_ap_kuma_monitor.sh version 1.6.0" in res_short.stdout
 
     res_long = run_script("--version")
     assert res_long.returncode == 0
-    assert "1.5.0" in res_long.stdout
+    assert "1.6.0" in res_long.stdout
 
 
 def test_invalid_argument():
@@ -361,6 +361,65 @@ exit 0
     pushes = curl_log.read_text().splitlines()
     assert len(pushes) == 4
     assert "status=up" in pushes[3] and "Transient_1_of_2" in pushes[3]
+
+
+def _fake_freshtomato(tmp_path, port_state="1000FD enabled", radio="1"):
+    """Fake ssh that runs the remote script against stand-in FreshTomato tools."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    tools = {
+        "robocfg": f'echo "Port 1: {port_state} stp: none vlan: 1"',
+        "et": '[ "$4" = 0x21 ] && echo 0x0000000a',
+        "wl": f'case "$3" in isup) [ "$2" = eth1 ] && echo {radio} || echo 0 ;; '
+              """ssid) echo 'Current SSID: "Den-Net"' ;; esac""",
+        # The stand-in has no /usr/sbin/robocfg, so the platform test is answered here.
+        "ssh": 'echo "$*" >> "$(dirname "$0")/ssh.log"\n'
+               'script="${@: -1}"\n'
+               'exec /bin/sh -c "$(echo "$script" | sed "s|-x /usr/sbin/robocfg|-n robocfg|")"',
+    }
+    for name, body in tools.items():
+        tool = bin_dir / name
+        tool.write_text(f"#!/bin/bash\n{body}\n")
+        tool.chmod(0o755)
+    return {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+
+
+FRESHTOMATO = ["--aps", "127.0.0.1:4", "--skip-ssid", "127.0.0.1:5",
+               "--ap-set", "127.0.0.1:port=1,127.0.0.1:user=root,127.0.0.1:ssid24=Den-Net"]
+
+
+def test_freshtomato_access_point_is_healthy(tmp_path, empty_env):
+    """Port, CRC and SSID are read from FreshTomato tools with the AP's own settings."""
+    env = _fake_freshtomato(tmp_path)
+    res = run_script("--env-file", empty_env, *SETTINGS, *FRESHTOMATO,
+                     "--state-dir", str(tmp_path / "state"), "--dry-run", "--verbose", env=env)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "Port 1 verified at 1000baseT" in res.stdout
+    assert "Cumulative Rx: 10" in res.stdout
+    assert "2.4 GHz SSID 'Den-Net' broadcasting" in res.stdout
+    assert "root@127.0.0.1" in (tmp_path / "bin" / "ssh.log").read_text()
+
+
+@pytest.mark.parametrize("port_state, radio, message", [
+    ("100FD enabled", "1", "downshifted to 100baseT"),
+    ("  DOWN enabled", "1", "Backhaul port 1 is DOWN"),
+    ("1000FD enabled", "0", "2.4 GHz SSID 'Den-Net' not broadcasting"),
+])
+def test_freshtomato_faults_are_reported(tmp_path, empty_env, port_state, radio, message):
+    """A slow or down port and a radio that is off each fail the run."""
+    env = _fake_freshtomato(tmp_path, port_state, radio)
+    res = run_script("--env-file", empty_env, *SETTINGS, *FRESHTOMATO,
+                     "--state-dir", str(tmp_path / "state"), "--dry-run", env=env)
+    assert res.returncode == 1
+    assert message in res.stderr
+
+
+def test_invalid_ap_set_rejected(empty_env):
+    """An unknown per-AP setting is an error."""
+    res = run_script("--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:2",
+                     "--ap-set", "127.0.0.1:speed=1", "--dry-run")
+    assert res.returncode == 1
+    assert "Invalid --ap-set entry" in res.stderr
 
 
 if __name__ == "__main__":

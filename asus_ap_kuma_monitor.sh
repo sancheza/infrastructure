@@ -2,8 +2,9 @@
 # ==============================================================================
 # Script Name: asus_ap_kuma_monitor.sh
 # Description:
-#   Monitors ASUS RT-AX1800S access points for link speed downshifts (<1 Gbps),
-#   hardware switch CRC cable errors, and wireless radio status.
+#   Monitors ASUS access points (RT-AX1800S, and RT-AC68R/U running FreshTomato)
+#   for link speed downshifts (<1 Gbps), hardware switch CRC cable errors, and
+#   wireless radio status.
 #   Reports status to an Uptime Kuma Push monitor URL.
 #
 # Usage:
@@ -25,7 +26,7 @@
 set -euo pipefail
 
 SCRIPT_NAME="asus_ap_kuma_monitor.sh"
-VERSION="1.5.0"
+VERSION="1.6.0"
 
 # Default Configuration
 DEFAULT_SSH_USER="admin"
@@ -63,7 +64,7 @@ $SCRIPT_NAME - ASUS Access Point Health Monitor for Uptime Kuma
 DESCRIPTION:
   Monitors physical Ethernet link negotiation (detects 100 Mbps downshifts),
   switch port CRC corruption counters, and Wi-Fi radio status on ASUS
-  RT-AX1800S access points. Reports health status to an Uptime Kuma Push URL.
+  RT-AX1800S and RT-AC68R/U (FreshTomato) access points. Reports health status to an Uptime Kuma Push URL.
 
 Usage:
   $SCRIPT_NAME [OPTIONS]
@@ -84,6 +85,10 @@ OPTIONS:
       --skip-ssid <IP:BAND,...>
                             Do not check the SSID of BAND (2.4 or 5) on that AP
                             (.env: ASUS_AP_SKIP_SSID). Other checks still run.
+      --ap-set <IP:KEY=VALUE,...>
+                            Settings for one AP that replace the general ones
+                            (.env: ASUS_AP_SET). KEY is port (backhaul switch
+                            port), user (SSH username) or ssid24 (2.4 GHz SSID).
   -u, --user <USER>         SSH username (.env: ASUS_AP_SSH_USER; Default: $DEFAULT_SSH_USER).
   -i, --identity <KEY>      SSH private key path (Default: auto-detect).
   -c, --crc-threshold <NUM> Maximum allowed CRC error delta between runs (Default: $DEFAULT_CRC_THRESHOLD).
@@ -118,6 +123,7 @@ ASUS_AP_LIST="${ASUS_AP_LIST:-}"
 ASUS_AP_SSID_24="${ASUS_AP_SSID_24:-}"
 ASUS_AP_SSID_5="${ASUS_AP_SSID_5:-}"
 ASUS_AP_SKIP_SSID="${ASUS_AP_SKIP_SSID:-}"
+ASUS_AP_SET="${ASUS_AP_SET:-}"
 ASUS_AP_SSH_USER="${ASUS_AP_SSH_USER:-}"
 ASUS_AP_SSH_RETRIES="${ASUS_AP_SSH_RETRIES:-}"
 ASUS_AP_SSH_BACKOFF="${ASUS_AP_SSH_BACKOFF:-}"
@@ -162,6 +168,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-ssid)
             ASUS_AP_SKIP_SSID="$2"
+            shift 2
+            ;;
+        --ap-set)
+            ASUS_AP_SET="$2"
             shift 2
             ;;
         -u|--user)
@@ -240,7 +250,7 @@ load_env_file() {
             value="${BASH_REMATCH[1]}"
         fi
         case "$key" in
-            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SKIP_SSID|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD|ASUS_AP_MAX_RUNTIME)
+            KUMA_URL|ASUS_AP_LIST|ASUS_AP_SSID_24|ASUS_AP_SSID_5|ASUS_AP_SKIP_SSID|ASUS_AP_SET|ASUS_AP_SSH_USER|ASUS_AP_SSH_RETRIES|ASUS_AP_SSH_BACKOFF|ASUS_AP_FAIL_THRESHOLD|ASUS_AP_MAX_RUNTIME)
                 if [[ -z "${!key}" ]]; then
                     printf -v "$key" '%s' "$value"
                 fi
@@ -312,6 +322,26 @@ ssid_skipped() {
     [[ ",${SKIP_SSID}," == *",$1:$2,"* ]]
 }
 
+IFS="," read -ra SET_ARRAY <<< "$ASUS_AP_SET"
+for set_entry in ${SET_ARRAY[@]+"${SET_ARRAY[@]}"}; do
+    if [[ ! "$set_entry" =~ ^[^:]+:(port=[0-9]+|user=[A-Za-z0-9_.-]+|ssid24=.+)$ ]]; then
+        log_error "Invalid --ap-set entry: ${set_entry} (expected IP:port=N, IP:user=NAME or IP:ssid24=NAME)"
+        exit 1
+    fi
+done
+
+# Value of setting $2 for AP $1, or $3 when --ap-set does not name it.
+ap_setting() {
+    local entry
+    for entry in ${SET_ARRAY[@]+"${SET_ARRAY[@]}"}; do
+        if [[ "$entry" == "$1:$2="* ]]; then
+            printf '%s' "${entry#*=}"
+            return
+        fi
+    done
+    printf '%s' "$3"
+}
+
 # Detect SSH key if not explicitly provided
 if [[ -z "$SSH_KEY" ]]; then
     if [[ -f "$DEFAULT_SSH_KEY" ]]; then
@@ -363,6 +393,9 @@ IFS="," read -ra AP_ARRAY <<< "$APS"
 
 for ap_entry in "${AP_ARRAY[@]}"; do
     IFS=":" read -r ap_ip backhaul_port <<< "$ap_entry"
+    backhaul_port="$(ap_setting "$ap_ip" port "$backhaul_port")"
+    ap_user="$(ap_setting "$ap_ip" user "$SSH_USER")"
+    ap_ssid_24="$(ap_setting "$ap_ip" ssid24 "$SSID_24")"
 
     if [[ "$VERBOSE" = true ]]; then
         log_info "Inspecting AP at ${ap_ip} (monitored backhaul port: ${backhaul_port})..."
@@ -374,7 +407,29 @@ for ap_entry in "${AP_ARRAY[@]}"; do
         SSH_OPTS+=(-i "$SSH_KEY")
     fi
 
-    REMOTE_SCRIPT="swconfig dev switch0 show; echo '===WIFI==='; iwconfig ra0 2>/dev/null; iwconfig rai0 2>/dev/null; iwconfig ra1 2>/dev/null; iwconfig rai1 2>/dev/null; echo '===STATS==='; iwpriv rai0 stat 2>/dev/null; iwpriv rai1 stat 2>/dev/null"
+    SWCONFIG_SCRIPT="swconfig dev switch0 show; echo '===WIFI==='; iwconfig ra0 2>/dev/null; iwconfig rai0 2>/dev/null; iwconfig ra1 2>/dev/null; iwconfig rai1 2>/dev/null; echo '===STATS==='; iwpriv rai0 stat 2>/dev/null; iwpriv rai1 stat 2>/dev/null"
+    # FreshTomato (Broadcom) has no swconfig. Print its port, CRC and radio state in
+    # the same form. MIB counters are on switch page 0x20 + port; RxFCSErrors is at 0x84.
+    ROBOCFG_SCRIPT="p=${backhaul_port}; page=$(printf '0x%x' $((32 + backhaul_port)))"
+    # shellcheck disable=SC2016  # expands on the access point
+    ROBOCFG_SCRIPT+='
+s=$(robocfg showports | grep "^Port $p:")
+case "$s" in
+    *DOWN*) echo "link: port:$p link:down" ;;
+    *FD*|*HD*) echo "link: port:$p link:up speed:$(echo "$s" | sed "s/^Port $p: *\([0-9]*\).*/\1/")baseT" ;;
+esac
+echo "Port $p MIB counters"
+crc=$(et -i eth0 robord $page 0x84 4) && echo "RxCRC      : $((crc))"
+echo "===WIFI==="
+for i in eth1 eth2; do
+    [ "$(wl -i $i isup)" = 1 ] && wl -i $i ssid | sed "s/^Current SSID: /ESSID:/"
+done
+true'
+    REMOTE_SCRIPT="if [ -x /usr/sbin/robocfg ]; then
+${ROBOCFG_SCRIPT}
+else
+${SWCONFIG_SCRIPT}
+fi"
 
     max_attempts=$((SSH_RETRIES + 1))
     attempt=1
@@ -384,7 +439,7 @@ for ap_entry in "${AP_ARRAY[@]}"; do
     while [[ "$attempt" -le "$max_attempts" ]]; do
         attempt_count="$attempt"
         # shellcheck disable=SC2029  # REMOTE_SCRIPT is intended to expand on the client side
-        if raw_output=$("${SSH_CMD[@]}" "${SSH_OPTS[@]}" "${SSH_USER}@${ap_ip}" "$REMOTE_SCRIPT" 2>&1) && [[ "$raw_output" == *"===WIFI==="* ]]; then
+        if raw_output=$("${SSH_CMD[@]}" "${SSH_OPTS[@]}" "${ap_user}@${ap_ip}" "$REMOTE_SCRIPT" 2>&1) && [[ "$raw_output" == *"===WIFI==="* ]]; then
             ssh_ok=true
             break
         fi
@@ -480,12 +535,12 @@ for ap_entry in "${AP_ARRAY[@]}"; do
     # 4. Check Wi-Fi SSID Presence
     if ssid_skipped "$ap_ip" 2.4; then
         log_info "AP ${ap_ip}: 2.4 GHz SSID check turned off."
-    elif ! grep -qF "ESSID:\"${SSID_24}\"" <<< "$raw_output"; then
-        log_error "AP ${ap_ip}: 2.4 GHz SSID '${SSID_24}' not broadcasting."
+    elif ! grep -qF "ESSID:\"${ap_ssid_24}\"" <<< "$raw_output"; then
+        log_error "AP ${ap_ip}: 2.4 GHz SSID '${ap_ssid_24}' not broadcasting."
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSID_2.4GHz_Down"
     elif [[ "$VERBOSE" = true ]]; then
-        log_info "AP ${ap_ip}: 2.4 GHz SSID '${SSID_24}' broadcasting."
+        log_info "AP ${ap_ip}: 2.4 GHz SSID '${ap_ssid_24}' broadcasting."
     fi
 
     if ssid_skipped "$ap_ip" 5; then

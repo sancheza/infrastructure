@@ -1,6 +1,6 @@
 # ASUS Access Point Health Monitor
 
-Health monitoring script for ASUS RT-AX1800S access points in standalone Access Point (AP) mode, reporting push heartbeats to Uptime Kuma.
+Health monitoring script for ASUS RT-AX1800S and RT-AC68R/U (FreshTomato) access points in standalone Access Point (AP) mode, reporting push heartbeats to Uptime Kuma.
 
 ---
 
@@ -22,16 +22,17 @@ The monitor validates physical link negotiation, switch hardware CRC error rates
 Every execution inspects three independent layers on each access point:
 
 1. **Physical Link Speed**:
-   Executes `swconfig dev switch0 show` and parses link status for the designated backhaul port. The link must report `speed:1000baseT full-duplex`. If a link downshifts to `100baseT` or `10baseT`, or reports `link:down`, the check fails.
+   Executes `swconfig dev switch0 show` (FreshTomato: `robocfg showports`) and parses link status for the designated backhaul port. The link must report `speed:1000baseT full-duplex`. If a link downshifts to `100baseT` or `10baseT`, or reports `link:down`, the check fails.
 
 2. **CRC Error Rate (Delta Tracking)**:
-   Extracts `RxCRC` and `TxCRC` hardware MIB counters for the backhaul port. Because switch hardware MIB counters accumulate continuously until reboot, the script tracks the delta between consecutive runs using local state files:
+   Extracts `RxCRC` and `TxCRC` hardware MIB counters for the backhaul port (FreshTomato: the received-frame
+   check-sequence errors only, read with `et robord`; the switch has no transmit CRC counter). Because switch hardware MIB counters accumulate continuously until reboot, the script tracks the delta between consecutive runs using local state files:
    * **Within Limits**: Delta $\le 10$ errors per run (configurable via `-c, --crc-threshold`).
    * **Elevated Errors**: Delta $> 10$ errors per run triggers a failure.
    * **Device Reboot**: If cumulative counter is lower than the previous state, baseline resets automatically without triggering false positives.
 
 3. **Wi-Fi Radio Broadcasting**:
-   Executes `iwconfig` across interfaces (`ra0`, `rai0`, `ra1`, `rai1`) and verifies that the 2.4 GHz SSID (`ASUS_AP_SSID_24`) and the 5 GHz SSID (`ASUS_AP_SSID_5`) are both broadcasting.
+   Executes `iwconfig` across interfaces (`ra0`, `rai0`, `ra1`, `rai1`; FreshTomato: `wl` on `eth1` and `eth2`, radios that are on) and verifies that the 2.4 GHz SSID (`ASUS_AP_SSID_24`) and the 5 GHz SSID (`ASUS_AP_SSID_5`) are both broadcasting.
 
 ---
 
@@ -49,6 +50,7 @@ The script has no built-in access point list or SSIDs. Each value comes from a c
 | Uptime Kuma push URL | `KUMA_URL` | `-k, --kuma-url` | For live runs | None |
 | SSH user | `ASUS_AP_SSH_USER` | `-u, --user` | No | `admin` |
 | SSID checks to turn off (`IP:2.4` or `IP:5`, comma-separated) | `ASUS_AP_SKIP_SSID` | `--skip-ssid` | No | None |
+| Settings for one access point (`IP:port=N`, `IP:user=NAME`, `IP:ssid24=NAME`, comma-separated) | `ASUS_AP_SET` | `--ap-set` | No | None |
 
 **Precedence:** command-line option, then environment variable, then `.env` file.
 
@@ -138,13 +140,14 @@ asus_ap_kuma_monitor.sh [OPTIONS]
 | Option | Argument | Description | Default |
 | :--- | :--- | :--- | :--- |
 | `-h, --help` | None | Show usage information and exit | N/A |
-| `-v, --version` | None | Show version string and exit | `1.4.0` |
+| `-v, --version` | None | Show version string and exit | `1.6.0` |
 | `-e, --env-file` | `<FILE>` | Read settings from this file | First existing `.env` (see section 3) |
 | `-k, --kuma-url` | `<URL>` | Uptime Kuma Push Monitor endpoint URL | `KUMA_URL` |
 | `-a, --aps` | `<IP:PORT,...>` | Comma-separated list of `AP_IP:BACKHAUL_PORT` | `ASUS_AP_LIST` |
 | `--ssid-24` | `<NAME>` | 2.4 GHz SSID expected on every access point | `ASUS_AP_SSID_24` |
 | `--ssid-5` | `<NAME>` | 5 GHz SSID expected on every access point | `ASUS_AP_SSID_5` |
 | `--skip-ssid` | `<IP:BAND,...>` | Do not check the SSID of one band on one access point | `ASUS_AP_SKIP_SSID` |
+| `--ap-set` | `<IP:KEY=VALUE,...>` | Backhaul port, SSH user or 2.4 GHz SSID for one access point | `ASUS_AP_SET` |
 | `-u, --user` | `<USER>` | SSH username for access points | `ASUS_AP_SSH_USER`, else `admin` |
 | `-i, --identity` | `<KEY>` | SSH private key file path | Auto-detect (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`) |
 | `-c, --crc-threshold` | `<NUM>` | Maximum allowed CRC error delta between runs | `10` |
