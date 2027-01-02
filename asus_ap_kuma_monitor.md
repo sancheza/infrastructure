@@ -50,7 +50,7 @@ The script has no built-in access point list or SSIDs. Each value comes from a c
 | Uptime Kuma push URL | `KUMA_URL` | `-k, --kuma-url` | For live runs | None |
 | SSH user | `ASUS_AP_SSH_USER` | `-u, --user` | No | `admin` |
 | SSID checks to turn off (`IP:2.4` or `IP:5`, comma-separated) | `ASUS_AP_SKIP_SSID` | `--skip-ssid` | No | None |
-| Settings for one access point (`IP:port=N`, `IP:user=NAME`, `IP:ssid24=NAME`, comma-separated) | `ASUS_AP_SET` | `--ap-set` | No | None |
+| Settings for one access point (`IP:port=N`, `IP:user=NAME`, `IP:ssid24=NAME`, `IP:retries=N`, comma-separated) | `ASUS_AP_SET` | `--ap-set` | No | None |
 
 **Precedence:** command-line option, then environment variable, then `.env` file.
 
@@ -140,14 +140,14 @@ asus_ap_kuma_monitor.sh [OPTIONS]
 | Option | Argument | Description | Default |
 | :--- | :--- | :--- | :--- |
 | `-h, --help` | None | Show usage information and exit | N/A |
-| `-v, --version` | None | Show version string and exit | `1.6.0` |
+| `-v, --version` | None | Show version string and exit | `1.6.1` |
 | `-e, --env-file` | `<FILE>` | Read settings from this file | First existing `.env` (see section 3) |
 | `-k, --kuma-url` | `<URL>` | Uptime Kuma Push Monitor endpoint URL | `KUMA_URL` |
 | `-a, --aps` | `<IP:PORT,...>` | Comma-separated list of `AP_IP:BACKHAUL_PORT` | `ASUS_AP_LIST` |
 | `--ssid-24` | `<NAME>` | 2.4 GHz SSID expected on every access point | `ASUS_AP_SSID_24` |
 | `--ssid-5` | `<NAME>` | 5 GHz SSID expected on every access point | `ASUS_AP_SSID_5` |
 | `--skip-ssid` | `<IP:BAND,...>` | Do not check the SSID of one band on one access point | `ASUS_AP_SKIP_SSID` |
-| `--ap-set` | `<IP:KEY=VALUE,...>` | Backhaul port, SSH user or 2.4 GHz SSID for one access point | `ASUS_AP_SET` |
+| `--ap-set` | `<IP:KEY=VALUE,...>` | Backhaul port, SSH user, 2.4 GHz SSID or SSH retries for one access point | `ASUS_AP_SET` |
 | `-u, --user` | `<USER>` | SSH username for access points | `ASUS_AP_SSH_USER`, else `admin` |
 | `-i, --identity` | `<KEY>` | SSH private key file path | Auto-detect (`~/.ssh/id_ed25519`, `~/.ssh/id_rsa`) |
 | `-c, --crc-threshold` | `<NUM>` | Maximum allowed CRC error delta between runs | `10` |

@@ -73,11 +73,11 @@ def test_version_flag():
     """Verify that -v and --version print version information and exit 0."""
     res_short = run_script("-v")
     assert res_short.returncode == 0
-    assert "asus_ap_kuma_monitor.sh version 1.6.0" in res_short.stdout
+    assert "asus_ap_kuma_monitor.sh version 1.6.1" in res_short.stdout
 
     res_long = run_script("--version")
     assert res_long.returncode == 0
-    assert "1.6.0" in res_long.stdout
+    assert "1.6.1" in res_long.stdout
 
 
 def test_invalid_argument():
@@ -420,6 +420,21 @@ def test_invalid_ap_set_rejected(empty_env):
                      "--ap-set", "127.0.0.1:speed=1", "--dry-run")
     assert res.returncode == 1
     assert "Invalid --ap-set entry" in res.stderr
+
+
+def test_ap_set_retries_limits_the_attempts_on_one_ap(tmp_path, empty_env):
+    """An access point that limits SSH connections can be tried once per run."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_ssh = bin_dir / "ssh"
+    fake_ssh.write_text("#!/bin/bash\nexit 255\n")
+    fake_ssh.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+    res = run_script("--env-file", empty_env, *SETTINGS, "--aps", "127.0.0.1:1",
+                     "--ap-set", "127.0.0.1:retries=0", "--ssh-backoff", "0",
+                     "--state-dir", str(tmp_path / "state"), "--dry-run", env=env)
+    assert res.returncode == 1
+    assert "unreachable via SSH after 1 attempt(s)" in res.stderr
 
 
 if __name__ == "__main__":

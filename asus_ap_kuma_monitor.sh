@@ -26,7 +26,7 @@
 set -euo pipefail
 
 SCRIPT_NAME="asus_ap_kuma_monitor.sh"
-VERSION="1.6.0"
+VERSION="1.6.1"
 
 # Default Configuration
 DEFAULT_SSH_USER="admin"
@@ -88,7 +88,8 @@ OPTIONS:
       --ap-set <IP:KEY=VALUE,...>
                             Settings for one AP that replace the general ones
                             (.env: ASUS_AP_SET). KEY is port (backhaul switch
-                            port), user (SSH username) or ssid24 (2.4 GHz SSID).
+                            port), user (SSH username), ssid24 (2.4 GHz SSID)
+                            or retries (SSH retry attempts).
   -u, --user <USER>         SSH username (.env: ASUS_AP_SSH_USER; Default: $DEFAULT_SSH_USER).
   -i, --identity <KEY>      SSH private key path (Default: auto-detect).
   -c, --crc-threshold <NUM> Maximum allowed CRC error delta between runs (Default: $DEFAULT_CRC_THRESHOLD).
@@ -324,8 +325,8 @@ ssid_skipped() {
 
 IFS="," read -ra SET_ARRAY <<< "$ASUS_AP_SET"
 for set_entry in ${SET_ARRAY[@]+"${SET_ARRAY[@]}"}; do
-    if [[ ! "$set_entry" =~ ^[^:]+:(port=[0-9]+|user=[A-Za-z0-9_.-]+|ssid24=.+)$ ]]; then
-        log_error "Invalid --ap-set entry: ${set_entry} (expected IP:port=N, IP:user=NAME or IP:ssid24=NAME)"
+    if [[ ! "$set_entry" =~ ^[^:]+:(port=[0-9]+|retries=[0-9]+|user=[A-Za-z0-9_.-]+|ssid24=.+)$ ]]; then
+        log_error "Invalid --ap-set entry: ${set_entry} (expected IP:port=N, IP:retries=N, IP:user=NAME or IP:ssid24=NAME)"
         exit 1
     fi
 done
@@ -431,7 +432,7 @@ else
 ${SWCONFIG_SCRIPT}
 fi"
 
-    max_attempts=$((SSH_RETRIES + 1))
+    max_attempts=$(($(ap_setting "$ap_ip" retries "$SSH_RETRIES") + 1))
     attempt=1
     attempt_count=0
     ssh_ok=false
