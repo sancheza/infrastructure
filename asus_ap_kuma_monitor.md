@@ -17,6 +17,10 @@ The monitor validates physical link negotiation, switch hardware CRC error rates
 
 ---
 
+> [!IMPORTANT]
+> On FreshTomato, turn off the SSH connection limit (Administration > Admin Access > Limit Connection Attempts).
+> With the limit on, a run every minute is blocked and the access point shows as unreachable.
+
 ## 2. Health Check Criteria
 
 Every execution inspects three independent layers on each access point:
