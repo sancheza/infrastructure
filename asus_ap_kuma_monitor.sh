@@ -26,7 +26,7 @@
 set -euo pipefail
 
 SCRIPT_NAME="asus_ap_kuma_monitor.sh"
-VERSION="1.6.1"
+VERSION="1.6.2"
 
 # Default Configuration
 DEFAULT_SSH_USER="admin"
@@ -459,6 +459,8 @@ fi"
 
     if [[ "$ssh_ok" != true ]]; then
         log_error "AP ${ap_ip} is unreachable via SSH after ${attempt_count} attempt(s)."
+        ssh_error=$(grep -v -e '^\*\*' -e '^[[:space:]]*$' <<< "$raw_output" | tail -n 1 | cut -c1-200 || true)
+        log_error "AP ${ap_ip}: ssh as ${ap_user} said: ${ssh_error:-nothing (timed out)}"
         TOTAL_ERRORS=$((TOTAL_ERRORS + 1))
         [[ -z "$FIRST_ERROR_MSG" ]] && FIRST_ERROR_MSG="AP_${ap_ip}_SSH_Unreachable"
         continue

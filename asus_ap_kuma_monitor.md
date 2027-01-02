@@ -140,7 +140,7 @@ asus_ap_kuma_monitor.sh [OPTIONS]
 | Option | Argument | Description | Default |
 | :--- | :--- | :--- | :--- |
 | `-h, --help` | None | Show usage information and exit | N/A |
-| `-v, --version` | None | Show version string and exit | `1.6.1` |
+| `-v, --version` | None | Show version string and exit | `1.6.2` |
 | `-e, --env-file` | `<FILE>` | Read settings from this file | First existing `.env` (see section 3) |
 | `-k, --kuma-url` | `<URL>` | Uptime Kuma Push Monitor endpoint URL | `KUMA_URL` |
 | `-a, --aps` | `<IP:PORT,...>` | Comma-separated list of `AP_IP:BACKHAUL_PORT` | `ASUS_AP_LIST` |
